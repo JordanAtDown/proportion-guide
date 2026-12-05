@@ -15,6 +15,10 @@ Blender 5.3 or newer.
 
 ## Installation
 
+Proportion Guide has been submitted to Blender Extensions, where it is
+[awaiting review](https://extensions.blender.org/approval-queue/proportion-guide/#about). Until it
+is approved, install it from GitHub:
+
 1. Download `proportion_guide-X.Y.Z.zip` from the
    [latest release](https://github.com/JordanAtDown/proportion-guide/releases/latest).
 2. In Blender, open *Edit › Preferences › Get Extensions*.
