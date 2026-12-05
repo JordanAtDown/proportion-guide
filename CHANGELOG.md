@@ -5,6 +5,8 @@ What is new in each version of Proportion Guide. Pending changes go under "Unrel
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-05
+
 ### Changed
 
 - Clearer description in Blender's extension list, with a link to the project and the *3D View*
