@@ -25,7 +25,8 @@ uv run --isolated --no-project --python 3.13 --with bpy==5.3.0 python -B -m unit
 **Only when asked**, as these change things outside the repository:
 
 - `make install` installs the extension into the user's real Blender preferences.
-- `make release VERSION=X.Y.Z` commits, tags and pushes, which publishes a public GitHub release.
+- `make release VERSION=X.Y.Z` commits, tags and pushes, which publishes a public GitHub release
+  (and the version on extensions.blender.org, once the repository has its token).
   It requires `main`, a clean working tree and a non-empty unreleased changelog section.
 
 ## Architecture
@@ -98,6 +99,9 @@ export WSLENV=BLENDER_USER_RESOURCES/p            # only for a Windows blender.e
 pushes. The `v*` tag triggers `release.yml`, which reuses `ci.yml` as its build job and publishes
 the zip with that version's changelog section as release text. `release.py` runs on the system
 `python3`, so keep it to the standard library.
+
+Its last job sends the version to extensions.blender.org when the `BLENDER_EXTENSIONS_TOKEN`
+secret exists. `marketplace/` holds the listing text and images; none of it goes into the zip.
 
 ## Upgrading Blender
 

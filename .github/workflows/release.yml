@@ -36,3 +36,32 @@ jobs:
           --title "$GITHUB_REF_NAME"
           --notes-file "$RUNNER_TEMP/notes.md"
           --generate-notes
+
+  # Sends the new version to extensions.blender.org, once the extension is listed there and the
+  # repository has a token. The very first submission is made by hand on the website.
+  marketplace:
+    needs: publish
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension
+          path: dist
+
+      - name: Upload the new version to extensions.blender.org
+        env:
+          TOKEN: ${{ secrets.BLENDER_EXTENSIONS_TOKEN }}
+          API: https://extensions.blender.org/api/v1/extensions/proportion_guide
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::notice::BLENDER_EXTENSIONS_TOKEN is not set: nothing sent to extensions.blender.org"
+            exit 0
+          fi
+          notes="$(python3 -B tools/release.py notes "${GITHUB_REF_NAME#v}")"
+          curl --fail-with-body --silent --show-error \
+            -H "Authorization: bearer $TOKEN" \
+            -F "version_file=@$(ls dist/*.zip)" \
+            --form-string "release_notes=$notes" \
+            "$API/versions/upload/"

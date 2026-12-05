@@ -56,6 +56,7 @@ Sous WSL, un `blender.exe` Windows convient : les chemins sont convertis automat
 | `proportion_guide/`  | Code de l'extension, seul contenu du zip |
 | `tests/`             | Tests                                   |
 | `tools/`             | Build, contrôle du paquet et release    |
+| `marketplace/`       | Texte et images de la fiche Blender     |
 | `.github/workflows/` | CI et release                           |
 
 ## Conventions
@@ -101,12 +102,39 @@ make release VERSION=X.Y.Z
 
 Le tag déclenche le workflow [Release](.github/workflows/release.yml), qui refait les
 vérifications et crée la release GitHub avec le zip, la section du journal et les notes générées
-par GitHub.
+par GitHub. Il envoie ensuite la version sur extensions.blender.org, si le dépôt a un jeton
+(voir ci-dessous).
 
 La publication est refusée si la section « Unreleased » est vide, si le tag existe déjà ou si la
 version est antérieure à la version actuelle.
 
-### En cas d'échec du workflow
+## Marketplace Blender (extensions.blender.org)
+
+### Première publication, à la main
+
+La fiche se crée sur le site, avec un compte Blender ID :
+
+1. envoyer sur <https://extensions.blender.org/> le zip de la dernière release GitHub ;
+2. compléter la fiche avec le contenu de [`marketplace/`](marketplace/) : la description, l'icône,
+   l'image de mise en avant et les captures ;
+3. soumettre et attendre la validation des modérateurs.
+
+Relire avant cela les [conditions d'utilisation](https://extensions.blender.org/terms-of-service/).
+
+### Versions suivantes, automatiques
+
+Une fois l'extension validée, créer un jeton d'API depuis son compte sur extensions.blender.org,
+puis l'enregistrer comme secret du dépôt (la commande le demande sans l'afficher) :
+
+```bash
+gh secret set BLENDER_EXTENSIONS_TOKEN
+```
+
+Chaque `make release` envoie alors aussi la version sur la marketplace, avec la section du journal
+comme notes. Sans ce secret, cette étape ne fait rien. Voir la
+[documentation CI/CD](https://developer.blender.org/docs/features/extensions/ci_cd/) de Blender.
+
+## En cas d'échec du workflow
 
 - Incident passager : relancer le workflow depuis l'onglet *Actions*.
 - Erreur dans le code : corriger et publier la version suivante, sans déplacer le tag.
