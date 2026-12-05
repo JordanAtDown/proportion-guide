@@ -5,6 +5,8 @@ What is new in each version of Proportion Guide. Pending changes go under "Unrel
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
 ### Changed
 
 - Works with Blender 4.5 LTS and newer; Blender 5.3 was required before.
