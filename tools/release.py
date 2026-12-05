@@ -16,7 +16,7 @@ from pathlib import Path
 
 MANIFEST = Path("proportion_guide/blender_manifest.toml")
 CHANGELOG = Path("CHANGELOG.md")
-UNRELEASED = "Non publié"
+UNRELEASED = "Unreleased"
 BRANCH = "main"
 _VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 _VERSION_LINE = re.compile(r'^version = "[^"]*"$', re.MULTILINE)

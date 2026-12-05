@@ -62,23 +62,23 @@ Sous WSL, un `blender.exe` Windows convient : les chemins sont convertis automat
 
 - Dans `proportion_guide/`, utiliser des imports relatifs : Blender charge l'extension installée
   sous un autre nom de paquet.
-- Documentation et journal des changements en français ; code, commentaires et interface Blender
-  en anglais.
+- README, journal des changements, code, commentaires et interface Blender en anglais ; ce guide
+  en français.
 
 ## Noter les changements
 
 Tout changement visible par les utilisateurs ajoute une ligne dans [CHANGELOG.md](CHANGELOG.md),
-sous « Non publié », dans le même commit :
+sous « Unreleased », en anglais, dans le même commit :
 
 ```markdown
-## [Non publié]
+## [Unreleased]
 
-### Ajouté
+### Added
 
-- Description du changement, du point de vue de l'utilisateur.
+- Description of the change, from the user's point of view.
 ```
 
-Rubriques : `Ajouté`, `Modifié`, `Corrigé`, `Supprimé`.
+Rubriques : `Added`, `Changed`, `Fixed`, `Removed`.
 
 ## Publier une version
 
@@ -96,14 +96,14 @@ make release VERSION=X.Y.Z
 
 1. lance `make check` ;
 2. écrit la version dans `proportion_guide/blender_manifest.toml` ;
-3. classe la section « Non publié » sous ce numéro, avec la date, et en ouvre une nouvelle ;
+3. classe la section « Unreleased » sous ce numéro, avec la date, et en ouvre une nouvelle ;
 4. crée un commit et le tag `vX.Y.Z`, puis les pousse.
 
 Le tag déclenche le workflow [Release](.github/workflows/release.yml), qui refait les
 vérifications et crée la release GitHub avec le zip, la section du journal et les notes générées
 par GitHub.
 
-La publication est refusée si la section « Non publié » est vide, si le tag existe déjà ou si la
+La publication est refusée si la section « Unreleased » est vide, si le tag existe déjà ou si la
 version est antérieure à la version actuelle.
 
 ### En cas d'échec du workflow

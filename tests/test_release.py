@@ -32,7 +32,7 @@ class PublishTest(unittest.TestCase):
         release.MANIFEST.parent.mkdir()
         release.MANIFEST.write_text('schema_version = "1.0.0"\nversion = "0.1.0"\n')
         release.CHANGELOG.write_text(
-            "# Journal\n\n## [Non publié]\n\n### Ajouté\n\n- Première nouveauté\n", encoding="utf-8"
+            "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- First change\n", encoding="utf-8"
         )
         run("add", "-A")
         run("commit", "-qm", "init")
@@ -46,7 +46,7 @@ class PublishTest(unittest.TestCase):
 
     def add_change(self, line):
         text = release.CHANGELOG.read_text(encoding="utf-8")
-        text = text.replace("## [Non publié]\n", f"## [Non publié]\n\n- {line}\n", 1)
+        text = text.replace("## [Unreleased]\n", f"## [Unreleased]\n\n- {line}\n", 1)
         release.CHANGELOG.write_text(text, encoding="utf-8")
         run("commit", "-qam", line)
 
@@ -57,13 +57,13 @@ class PublishTest(unittest.TestCase):
 
     def test_each_release_gets_only_its_own_notes(self):
         self.assertEqual(self.call("publish", "0.1.0"), 0)
-        self.add_change("Deuxième nouveauté")
+        self.add_change("Second change")
         self.assertEqual(self.call("publish", "0.2.0"), 0)
 
         self.assertEqual(self.call("notes", "0.2.0"), 0)
-        self.assertEqual(self.output.getvalue().strip(), "- Deuxième nouveauté")
+        self.assertEqual(self.output.getvalue().strip(), "- Second change")
         self.assertEqual(self.call("notes", "0.1.0"), 0)
-        self.assertEqual(self.output.getvalue().strip(), "### Ajouté\n\n- Première nouveauté")
+        self.assertEqual(self.output.getvalue().strip(), "### Added\n\n- First change")
         self.assertEqual(self.call("notes"), 1)  # nothing left unreleased
 
     def test_release_without_changes_is_refused(self):
@@ -92,7 +92,7 @@ class PublishTest(unittest.TestCase):
 
     def test_existing_tag_is_refused(self):
         self.assertEqual(self.call("publish", "0.1.0"), 0)
-        self.add_change("Autre nouveauté")
+        self.add_change("Another change")
         self.assertEqual(self.call("publish", "0.1.0"), 1)
 
 

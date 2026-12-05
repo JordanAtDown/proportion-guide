@@ -4,12 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Proportion Guide is a Blender 5.3 extension that draws proportion guides over the 3D view, for
 sculpting a head. A guide is a single line, or a half or thirds division between two bounds; guides
-are independent layers. Do not add features beyond what has been specified.
+are independent layers. Do not add features beyond what has been specified: ask first.
 
 ## Commands
 
 ```bash
-make check     # lint + test + build, exactly what CI runs
+make check     # lint + test + build, exactly what CI runs: run it before calling a change done
 make format    # fix lint and formatting
 make test
 make build     # validate, zip into dist/, then import-check the zip
@@ -22,32 +22,61 @@ Single test (`-k` matches on the test name):
 uv run --isolated --no-project --python 3.13 --with bpy==5.3.0 python -B -m unittest discover -s tests -k test_refusals -v
 ```
 
-These two change things outside the repository, so run them only when asked:
+**Only when asked**, as these change things outside the repository:
 
 - `make install` installs the extension into the user's real Blender preferences.
 - `make release VERSION=X.Y.Z` commits, tags and pushes, which publishes a public GitHub release.
+  It requires `main`, a clean working tree and a non-empty unreleased changelog section.
 
 ## Architecture
 
-**Extension modules.** `properties.py` holds the data, stored on the scene. `geometry.py` (line and
-handle positions in the world), `screen.py` (shapes in region pixels) and `view.py` (which side a
-view faces) are plain Python without `bpy`; keep them so. `draw.py` draws through one screen-space
-`SpaceView3D` handler, `handles.py` holds the drag gizmos (they only catch the mouse: the grips are
-painted after the lines), `paint.py` wraps the GPU calls, `operators.py` and `panel.py` are the rest
-of the UI. Computed lines are never stored. Drawing and dragging need a window: tests do not
-cover them, so check such changes in a running Blender.
+All in `proportion_guide/`:
 
-**Two Python environments.** `.venv` (`uv sync`) holds Ruff and `fake-bpy-module`, which is stubs
-for editor completion: tests cannot run there. Tests, validation and build run in an isolated uv
-environment with the real `bpy` wheel, so no Blender installation is needed.
-`tools/blender_ext.py` forwards to the extension tool shipped inside that wheel. Only
-`make install` uses an installed Blender, set by `BLENDER` in the git-ignored `local.mk`; it may
-be a Windows `blender.exe` called from WSL.
+| Module          | Role                                                        |
+| --------------- | ----------------------------------------------------------- |
+| `properties.py` | The data, stored on the scene                               |
+| `geometry.py`   | Lines, handles and drags in world space (**no `bpy`**)      |
+| `screen.py`     | Shapes in region pixels (**no `bpy`**)                      |
+| `view.py`       | Which side a view faces (**no `bpy`** import)               |
+| `draw.py`       | The one screen-space `SpaceView3D` draw handler             |
+| `handles.py`    | Grips to drag or click in the view                          |
+| `paint.py`      | GPU calls, with Blender's built-in shaders                  |
+| `operators.py`  | Add, delete, order and fit guides, choose the bar side      |
+| `panel.py`      | The sidebar tab                                             |
 
-**Release pipeline.** `tools/release.py` bumps the version in the manifest, dates the changelog,
-commits, tags and pushes. The `v*` tag triggers `release.yml`, which reuses `ci.yml` as its build
-job and publishes the zip with that version's changelog section as release text. `release.py` runs
-on the system `python3`, so keep it to the standard library.
+- Keep `geometry.py`, `screen.py` and `view.py` free of `bpy`, and put logic there so it is tested.
+- Guides never add objects to the scene and are never selectable. Computed lines are never stored.
+- Gizmos only catch the mouse and report hovering; `draw.py` paints the grips after the lines,
+  which would otherwise cross them. Custom shaders drawn from a gizmo came out washed out.
+
+## Development environment
+
+- `.venv` (`uv sync`) holds Ruff and `fake-bpy-module`, stubs for editor completion: tests cannot
+  run there.
+- Tests, validation and build run in an isolated uv environment with the real `bpy` wheel, so no
+  Blender installation is needed. `tools/blender_ext.py` forwards to the extension tool in it.
+- An installed Blender is set by `BLENDER` in the git-ignored `local.mk`; it may be a Windows
+  `blender.exe` called from WSL.
+
+## Checking changes in a running Blender
+
+Drawing, handles and the panel need a window: tests do not cover them. Never try them in the user's
+real preferences; use temporary ones:
+
+```bash
+make build
+B=/path/to/blender                                # the BLENDER of local.mk
+export BLENDER_USER_RESOURCES=$(mktemp -d)        # temporary preferences
+export WSLENV=BLENDER_USER_RESOURCES/p            # only for a Windows blender.exe from WSL
+"$B" --command extension install-file --repo user_default --enable dist/proportion_guide-*.zip
+"$B" --enable-event-simulate model.blend --python script.py
+```
+
+- With a Windows `blender.exe`, convert every file path with `wslpath -w`.
+- The installed module is `bl_ext.user_default.proportion_guide`.
+- A script can drive the window from `bpy.app.timers` with `window.event_simulate`, and capture it
+  with `bpy.ops.screen.screenshot_area`. Leave a timer tick between mouse move, press and release,
+  or clicks get lost. Look at the captures before reporting a visual change.
 
 ## Rules
 
@@ -55,12 +84,20 @@ on the system `python3`, so keep it to the standard library.
   extensions under a different package name.
 - `proportion_guide/blender_manifest.toml` holds the only release version; the one in
   `pyproject.toml` is a placeholder.
-- A change visible to users of the extension adds a line under `## [Non publié]` in
+- A change visible to users of the extension adds a line under `## [Unreleased]` in
   `CHANGELOG.md`, in the same commit. `tools/release.py` parses and rewrites that heading: do not
   rename it or date a section by hand.
-- Documentation and changelog are in French; code, comments and Blender UI strings in English.
-  Reply to the user in French.
-- `README.md` is for users of the extension, `CONTRIBUTING.md` for developers.
+- `README.md` is a short summary for users of the extension: do not document every feature there.
+  `CONTRIBUTING.md` is for developers.
+- `README.md`, `CHANGELOG.md`, code, comments and Blender UI strings are in English;
+  `CONTRIBUTING.md` is in French. Reply to the user in French.
+
+## Release pipeline
+
+`tools/release.py` bumps the version in the manifest, dates the changelog, commits, tags and
+pushes. The `v*` tag triggers `release.yml`, which reuses `ci.yml` as its build job and publishes
+the zip with that version's changelog section as release text. `release.py` runs on the system
+`python3`, so keep it to the standard library.
 
 ## Upgrading Blender
 

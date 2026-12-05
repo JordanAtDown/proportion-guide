@@ -2,45 +2,43 @@
 
 [![CI](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml/badge.svg)](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml)
 
-Extension pour Blender qui affiche des guides de proportion très lisibles par-dessus la vue 3D,
-pour sculpter une tête.
+A Blender extension that draws highly readable proportion guides over the 3D view, for sculpting a
+head.
 
-Un guide est une ligne seule, ou une découpe en moitiés ou en tiers entre deux bornes. Les guides
-se superposent comme des calques, chacun avec sa couleur, et s'ajustent à la souris sur le modèle.
-Ils apparaissent en vue de face, de profil ou de dessus, sans rien ajouter à la scène.
+A guide is a single line, or a division into halves or thirds between two bounds. Guides stack like
+layers, each with its own color, and are adjusted with the mouse right on the model. They show in
+front, side and top views, without adding anything to the scene.
 
-## Prérequis
+## Requirements
 
-Blender 5.3 ou plus récent.
+Blender 5.3 or newer.
 
 ## Installation
 
-1. Télécharger `proportion_guide-X.Y.Z.zip` depuis la
-   [dernière release](https://github.com/JordanAtDown/proportion-guide/releases/latest).
-2. Dans Blender, ouvrir *Edit › Preferences › Get Extensions*.
-3. Dans le menu *⌄* en haut à droite, choisir *Install from Disk* et sélectionner le zip.
+1. Download `proportion_guide-X.Y.Z.zip` from the
+   [latest release](https://github.com/JordanAtDown/proportion-guide/releases/latest).
+2. In Blender, open *Edit › Preferences › Get Extensions*.
+3. In the *⌄* menu at the top right, choose *Install from Disk* and select the zip.
 
-Pour mettre à jour l'extension, installer de la même façon le zip de la nouvelle version.
+To update the extension, install the zip of the new version the same way.
 
-## Pour commencer
+## Getting started
 
-1. Sélectionner la tête et se placer en vue de face (`1` du pavé numérique).
-2. Ouvrir la barre latérale de la vue 3D (touche `N`), onglet *Proportion Guide*, et ajouter un
-   guide.
-3. Activer *Edit in View* pour l'ajuster avec les poignées ; le désactiver pour revenir au sculpt.
+1. Select the head and switch to the front view (`Numpad 1`).
+2. Open the sidebar of the 3D view (`N`), *Proportion Guide* tab, and add a guide.
+3. Turn on *Edit in View* to adjust it with the handles; turn it off to go back to sculpting.
 
-L'interface est en anglais ; chaque bouton et chaque poignée s'explique au survol.
+Hover over a button or a handle to see what it does.
 
-## Nouveautés
+## What's new
 
-Voir le [journal des changements](CHANGELOG.md) ou les
+See the [changelog](CHANGELOG.md) or the
 [releases](https://github.com/JordanAtDown/proportion-guide/releases).
 
-## Contribuer
+## Contributing
 
-L'installation de l'environnement, les tests et la publication des versions sont décrits dans
-[CONTRIBUTING.md](CONTRIBUTING.md).
+Setup, tests and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md) (in French).
 
-## Licence
+## License
 
 [GPL-3.0-or-later](LICENSE).
