@@ -2,17 +2,18 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Proportion Guide is a Blender 5.3 extension that draws proportion guides over the 3D view, for
-sculpting a head. A guide is a single line, or a half or thirds division between two bounds; guides
+Proportion Guide is a Blender extension (4.5 LTS and newer, developed on 5.3) that draws proportion
+guides over the 3D view, for sculpting a head. A guide is a single line, or a half or thirds division between two bounds; guides
 are independent layers. Do not add features beyond what has been specified: ask first.
 
 ## Commands
 
 ```bash
-make check     # lint + test + build, exactly what CI runs: run it before calling a change done
+make check     # lint + test + build + compat, exactly what CI runs: run it before calling a change done
 make format    # fix lint and formatting
 make test
 make build     # validate, zip into dist/, then import-check the zip
+make compat    # tests and zip import on the oldest supported Blender
 make notes     # preview the notes of the next release
 ```
 
@@ -103,8 +104,13 @@ the zip with that version's changelog section as release text. `release.py` runs
 Its last job sends the version to extensions.blender.org when the `BLENDER_EXTENSIONS_TOKEN`
 secret exists. `marketplace/` holds the listing text and images; none of it goes into the zip.
 
-## Upgrading Blender
+## Blender versions
 
-Update together: `BPY_VERSION` and the `--python` version in `BPY` (Makefile),
-`blender_version_min` (manifest), `requires-python` and `target-version` (`pyproject.toml`), and
-the versions written in this file, `README.md` and `CONTRIBUTING.md`.
+The code must run on both ends: Blender 4.5 bundles Python 3.11, Blender 5.3 Python 3.13.
+
+- Upgrading the development version, update together: `BPY_VERSION` and the `--python` version in
+  `BPY` (Makefile), `requires-python` (`pyproject.toml`), and the versions written in this file,
+  `README.md` and `CONTRIBUTING.md`.
+- Changing the oldest supported version, update together: `MIN_BPY_VERSION` and the `--python`
+  version in `MIN_BPY` (Makefile), `blender_version_min` (manifest), `target-version`
+  (`pyproject.toml`), and the same documents.

@@ -11,7 +11,7 @@ front, side and top views, without adding anything to the scene.
 
 ## Requirements
 
-Blender 5.3 or newer.
+Blender 4.5 LTS or newer.
 
 ## Installation
 

@@ -15,7 +15,7 @@ package = false
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py311"  # Python bundled with Blender 4.5, the oldest supported
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

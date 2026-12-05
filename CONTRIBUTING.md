@@ -16,17 +16,19 @@ make check   # lint, tests et build
 ```
 
 Les tests et le build utilisent Blender sous forme de module Python (`bpy`), téléchargé par uv au
-premier lancement (environ 430 Mo).
+premier lancement, en deux versions : 5.3 pour développer et 4.5 LTS, la plus ancienne gérée
+(environ 430 Mo chacune).
 
 ## Commandes
 
 | Commande                      | Effet                                          |
 | ----------------------------- | ---------------------------------------------- |
-| `make check`                  | `lint`, `test` et `build`, comme la CI         |
+| `make check`                  | `lint`, `test`, `build`, `compat`, comme la CI |
 | `make lint`                   | Vérification du code avec Ruff                 |
 | `make format`                 | Corrections et formatage automatiques          |
 | `make test`                   | Tests                                          |
 | `make build`                  | Valide, génère le zip dans `dist/` et le teste |
+| `make compat`                 | Tests et zip sur le plus ancien Blender géré   |
 | `make install`                | Installe et active le zip dans votre Blender   |
 | `make notes`                  | Affiche les nouveautés de la prochaine release |
 | `make release VERSION=X.Y.Z`  | Publie une release GitHub                      |

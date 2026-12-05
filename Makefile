@@ -4,6 +4,9 @@
 # Version of the `bpy` package used to test and build, locally and on GitHub.
 BPY_VERSION := 5.3.0
 BPY := uv run --isolated --no-project --python 3.13 --with bpy==$(BPY_VERSION) python -B
+# Oldest Blender supported (blender_version_min in the manifest), with the Python it bundles.
+MIN_BPY_VERSION := 4.5.0
+MIN_BPY := uv run --isolated --no-project --python 3.11 --with bpy==$(MIN_BPY_VERSION) python -B
 
 BLENDER ?= blender
 SRC := proportion_guide
@@ -18,9 +21,9 @@ else
 path = '$(abspath $(1))'
 endif
 
-.PHONY: check lint format test validate build install notes release clean
+.PHONY: check lint format test validate build compat install notes release clean
 
-check: lint test build
+check: lint test build compat
 
 lint:
 	uv run ruff check .
@@ -41,6 +44,11 @@ build: validate
 	$(BPY) tools/blender_ext.py build --source-dir $(SRC) --output-dir $(DIST)
 	$(BPY) tools/blender_ext.py validate $(ZIP)
 	$(BPY) tools/check_package.py $(ZIP)
+
+# The same tests, and the zip just built, on the oldest Blender supported.
+compat: build
+	$(MIN_BPY) -m unittest discover -s tests -v
+	$(MIN_BPY) tools/check_package.py $(ZIP)
 
 # Installs and enables the extension in your own Blender preferences.
 install: build
