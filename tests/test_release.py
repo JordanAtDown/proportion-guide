@@ -1,0 +1,100 @@
+import contextlib
+import io
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+
+import release  # noqa: E402
+
+
+def run(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+class PublishTest(unittest.TestCase):
+    """Runs `publish` in a throwaway repository with a local bare remote."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        run("init", "-q", "--bare", "-b", "main", str(root / "remote.git"))
+        run("init", "-q", "-b", "main", str(root / "work"))
+        self.enterContext(contextlib.chdir(root / "work"))
+        run("config", "user.name", "Test")
+        run("config", "user.email", "test@example.invalid")
+        run("config", "commit.gpgsign", "false")
+        run("config", "tag.gpgsign", "false")
+        release.MANIFEST.parent.mkdir()
+        release.MANIFEST.write_text('schema_version = "1.0.0"\nversion = "0.1.0"\n')
+        release.CHANGELOG.write_text(
+            "# Journal\n\n## [Non publié]\n\n### Ajouté\n\n- Première nouveauté\n", encoding="utf-8"
+        )
+        run("add", "-A")
+        run("commit", "-qm", "init")
+        run("remote", "add", "origin", str(root / "remote.git"))
+        run("push", "-q", "origin", "main")
+
+    def call(self, *argv):
+        self.output = io.StringIO()
+        with contextlib.redirect_stdout(self.output), contextlib.redirect_stderr(io.StringIO()):
+            return release.main(list(argv))
+
+    def add_change(self, line):
+        text = release.CHANGELOG.read_text(encoding="utf-8")
+        text = text.replace("## [Non publié]\n", f"## [Non publié]\n\n- {line}\n", 1)
+        release.CHANGELOG.write_text(text, encoding="utf-8")
+        run("commit", "-qam", line)
+
+    def test_first_release_keeps_the_manifest_version(self):
+        self.assertEqual(self.call("publish", "0.1.0"), 0)
+        self.assertEqual(release.current_version(), "0.1.0")
+        self.assertIn("refs/tags/v0.1.0", run("ls-remote", "origin"))
+
+    def test_each_release_gets_only_its_own_notes(self):
+        self.assertEqual(self.call("publish", "0.1.0"), 0)
+        self.add_change("Deuxième nouveauté")
+        self.assertEqual(self.call("publish", "0.2.0"), 0)
+
+        self.assertEqual(self.call("notes", "0.2.0"), 0)
+        self.assertEqual(self.output.getvalue().strip(), "- Deuxième nouveauté")
+        self.assertEqual(self.call("notes", "0.1.0"), 0)
+        self.assertEqual(self.output.getvalue().strip(), "### Ajouté\n\n- Première nouveauté")
+        self.assertEqual(self.call("notes"), 1)  # nothing left unreleased
+
+    def test_release_without_changes_is_refused(self):
+        self.assertEqual(self.call("publish", "0.1.0"), 0)
+        head = run("rev-parse", "HEAD")
+        self.assertEqual(self.call("publish", "0.2.0"), 1)
+        self.assertEqual(run("rev-parse", "HEAD"), head)
+        self.assertEqual(release.current_version(), "0.1.0")
+        self.assertEqual(run("status", "--porcelain"), "")
+
+    def test_new_version_is_committed_tagged_and_pushed(self):
+        self.assertEqual(self.call("publish", "0.2.0"), 0)
+        self.assertEqual(release.current_version(), "0.2.0")
+        self.assertIn('schema_version = "1.0.0"', release.MANIFEST.read_text())
+        self.assertEqual(run("rev-parse", "HEAD"), run("rev-parse", "v0.2.0^{commit}"))
+        self.assertEqual(run("rev-parse", "HEAD"), run("rev-parse", "origin/main"))
+        self.assertEqual(self.call("check-tag", "v0.2.0"), 0)
+
+    def test_refusals(self):
+        self.assertEqual(self.call("publish", "0.0.9"), 1)  # older
+        self.assertEqual(self.call("publish", "v1.0"), 1)  # malformed
+        self.assertEqual(self.call("check-tag", "v9.9.9"), 1)  # mismatch
+        Path("dirty.txt").write_text("x")
+        self.assertEqual(self.call("publish", "0.2.0"), 1)  # uncommitted changes
+        self.assertEqual(run("tag", "--list"), "")
+
+    def test_existing_tag_is_refused(self):
+        self.assertEqual(self.call("publish", "0.1.0"), 0)
+        self.add_change("Autre nouveauté")
+        self.assertEqual(self.call("publish", "0.1.0"), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
