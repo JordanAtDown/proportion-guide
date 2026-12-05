@@ -5,6 +5,8 @@ Les nouveautés de chaque version de Proportion Guide. Les modifications en atte
 
 ## [Non publié]
 
+## [1.0.0] - 2026-12-05
+
 ### Ajouté
 
 - Première version de l'extension pour Blender 5.3.
