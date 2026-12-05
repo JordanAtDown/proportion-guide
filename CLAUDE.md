@@ -2,8 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Proportion Guide is a Blender 5.3 extension, currently an empty skeleton. Do not infer features
-from the project name; wait for them to be specified.
+Proportion Guide is a Blender 5.3 extension that draws proportion guides over the 3D view, for
+sculpting a head. A guide is a single line, or a half or thirds division between two bounds; guides
+are independent layers. Do not add features beyond what has been specified.
 
 ## Commands
 
@@ -27,6 +28,14 @@ These two change things outside the repository, so run them only when asked:
 - `make release VERSION=X.Y.Z` commits, tags and pushes, which publishes a public GitHub release.
 
 ## Architecture
+
+**Extension modules.** `properties.py` holds the data, stored on the scene. `geometry.py` (line and
+handle positions in the world), `screen.py` (shapes in region pixels) and `view.py` (which side a
+view faces) are plain Python without `bpy`; keep them so. `draw.py` draws through one screen-space
+`SpaceView3D` handler, `handles.py` holds the drag gizmos (they only catch the mouse: the grips are
+painted after the lines), `paint.py` wraps the GPU calls, `operators.py` and `panel.py` are the rest
+of the UI. Computed lines are never stored. Drawing and dragging need a window: tests do not
+cover them, so check such changes in a running Blender.
 
 **Two Python environments.** `.venv` (`uv sync`) holds Ruff and `fake-bpy-module`, which is stubs
 for editor completion: tests cannot run there. Tests, validation and build run in an isolated uv

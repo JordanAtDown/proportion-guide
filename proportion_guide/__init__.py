@@ -1,10 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Proportion Guide extension for Blender."""
 
+from . import draw, handles, operators, panel, properties
+
+# The data first: the other modules rely on it.
+_MODULES = (properties, operators, handles, panel, draw)
+
 
 def register():
     """Register the extension's Blender classes."""
+    for module in _MODULES:
+        module.register()
 
 
 def unregister():
     """Unregister them, in reverse order."""
+    for module in reversed(_MODULES):
+        module.unregister()
