@@ -1,28 +1,44 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Where the lines of a guide are. Plain Python: no Blender dependency.
 
-A guide cuts the span between two bounds of one world axis, and draws a line at each cut and at
-both bounds. A bar can join those lines at one of their ends. A guide of kind "LINE" is a single
-line, at its start.
+A guide cuts the span between two bounds of one world axis into equal parts, and draws a line at
+each cut and at both bounds. A bar can join those lines at one of their ends. A guide of kind "LINE"
+is a single line, at its start.
+
+Lines lie in a plane facing the view: through the middle of their reach, or, for a guide persisting
+in free views, in front of the face of the model that the view looks at.
 """
 
 from typing import NamedTuple
 
 # World axis along which the lines of a guide are stacked.
 AXIS_INDEX = {"HEIGHT": 2, "WIDTH": 0, "DEPTH": 1}
-# World axis a view looks along.
-NORMAL_INDEX = {"FRONT": 1, "SIDE": 0, "TOP": 2}
+# World axis a view looks along, and the side of that axis the viewer stands on.
+NORMAL_INDEX = {"FRONT": 1, "BACK": 1, "RIGHT": 0, "LEFT": 0, "TOP": 2, "BOTTOM": 2}
+VIEWER_SIDE = {"FRONT": -1, "BACK": 1, "RIGHT": 1, "LEFT": -1, "TOP": 1, "BOTTOM": -1}
 # The views that can see a guide of each axis, and those a new guide is shown in.
-VIEWS = {"HEIGHT": ("FRONT", "SIDE"), "WIDTH": ("FRONT", "TOP"), "DEPTH": ("SIDE", "TOP")}
-DEFAULT_VIEWS = {"HEIGHT": ("FRONT", "SIDE"), "WIDTH": ("FRONT",), "DEPTH": ("SIDE",)}
-
-PARTS = {"LINE": 0, "HALF": 2, "THIRDS": 3}
-# The guide fields naming each line, from the start to the end.
-LABEL_FIELDS = {
-    "LINE": ("label_start",),
-    "HALF": ("label_start", "label_first", "label_end"),
-    "THIRDS": ("label_start", "label_first", "label_second", "label_end"),
+VIEWS = {
+    "HEIGHT": ("FRONT", "BACK", "RIGHT", "LEFT"),
+    "WIDTH": ("FRONT", "BACK", "TOP", "BOTTOM"),
+    "DEPTH": ("RIGHT", "LEFT", "TOP", "BOTTOM"),
 }
+DEFAULT_VIEWS = {
+    "HEIGHT": VIEWS["HEIGHT"],
+    "WIDTH": ("FRONT", "BACK"),
+    "DEPTH": ("RIGHT", "LEFT"),
+}
+
+# How many parts the kinds with a fixed count have; "PARTS" takes the count of the guide.
+FIXED_PARTS = {"LINE": 0, "HALF": 2, "THIRDS": 3}
+MIN_PARTS, MAX_PARTS = 2, 6
+# The guide fields naming the lines between the bounds, from the start to the end.
+INNER_LABEL_FIELDS = (
+    "label_first",
+    "label_second",
+    "label_third",
+    "label_fourth",
+    "label_fifth",
+)
 
 # Draggable points: both bounds, both ends of the lines, and the bar joining them.
 HANDLES = ("START", "END", "MIN", "MAX", "BAR")
@@ -44,9 +60,20 @@ class Line(NamedTuple):
     end: tuple
 
 
-def positions(kind, start, end):
+def part_count(guide):
+    """How many equal parts a guide is cut into, none for a single line."""
+    return FIXED_PARTS.get(guide.kind, guide.parts)
+
+
+def label_fields(parts):
+    """The guide fields naming each line of a guide of `parts` parts, from the start to the end."""
+    if not parts:
+        return ("label_start",)
+    return ("label_start", *INNER_LABEL_FIELDS[: parts - 1], "label_end")
+
+
+def positions(parts, start, end):
     """Where the lines of a guide are along its axis, from the start to the end."""
-    parts = PARTS[kind]
     if not parts:
         return [start]
     return [start + (end - start) * index / parts for index in range(parts + 1)]
@@ -61,6 +88,30 @@ def cross_index(axis, view):
     return 3 - AXIS_INDEX[axis] - NORMAL_INDEX[view]
 
 
+def plane(guide, view):
+    """Where the lines of a guide are along the axis a view looks along."""
+    index = NORMAL_INDEX[view]
+    if not guide.free_view:
+        return (guide.extent_min[index] + guide.extent_max[index]) / 2
+    low, high = guide.box_min, guide.box_max
+    if tuple(low) == tuple(high):  # a guide not fitted since the model's box is kept
+        low, high = guide.extent_min, guide.extent_max
+    side = VIEWER_SIDE[view]
+    face = high[index] if side > 0 else low[index]
+    # The distance is counted towards the viewer.
+    return face + side * getattr(guide, f"offset_{view.lower()}")
+
+
+def on_plane(origin, direction, index, value, forward_only=False):
+    """Where a ray meets the plane at `value` along a world axis; None if it does not."""
+    if abs(direction[index]) <= _FLAT:
+        return None
+    distance = (value - origin[index]) / direction[index]
+    if forward_only and distance < 0:
+        return None
+    return tuple(o + d * distance for o, d in zip(origin, direction, strict=True))
+
+
 def segment(guide, view, position):
     """Both ends of the line at `position`, as drawn in a view."""
     along, across, depth = AXIS_INDEX[guide.axis], cross_index(guide.axis, view), NORMAL_INDEX[view]
@@ -69,7 +120,7 @@ def segment(guide, view, position):
         point = [0.0, 0.0, 0.0]
         point[along] = position
         point[across] = reach
-        point[depth] = (guide.extent_min[depth] + guide.extent_max[depth]) / 2
+        point[depth] = plane(guide, view)
         ends.append(tuple(point))
     return tuple(ends)
 
@@ -78,10 +129,11 @@ def guide_lines(guide, view):
     """The lines of a guide in a view, none if the guide is not shown there."""
     if not shown(guide, view):
         return []
+    parts = part_count(guide)
     return [
         Line(getattr(guide, field), tuple(guide.color), *segment(guide, view, position))
         for field, position in zip(
-            LABEL_FIELDS[guide.kind], positions(guide.kind, guide.start, guide.end), strict=True
+            label_fields(parts), positions(parts, guide.start, guide.end), strict=True
         )
     ]
 
@@ -102,16 +154,20 @@ def bar_segment(guide, view):
 
 
 def fractions(guide, view):
-    """A text for each part of a guide: (text, point on the bar, point across from it)."""
+    """A text for each part of a guide: (text, point on the bar, point across from it).
+
+    The text is the fraction a part stands for, unless the guide has a text of its own.
+    """
     index = bar_end(guide)
     if index is None or not guide.show_fractions or not shown(guide, view):
         return []
-    parts = PARTS[guide.kind]
-    cuts = positions(guide.kind, guide.start, guide.end)
+    parts = part_count(guide)
+    cuts = positions(parts, guide.start, guide.end)
+    text = guide.part_text or f"1/{parts}"
     texts = []
     for low, high in zip(cuts, cuts[1:], strict=False):
         ends = segment(guide, view, (low + high) / 2)
-        texts.append((f"1/{parts}", ends[index], ends[1 - index]))
+        texts.append((text, ends[index], ends[1 - index]))
     return texts
 
 

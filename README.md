@@ -5,9 +5,10 @@
 A Blender extension that draws highly readable proportion guides over the 3D view, for sculpting a
 head.
 
-A guide is a single line, or a division into halves or thirds between two bounds. Guides stack like
+A guide is a single line, or a division into equal parts between two bounds. Guides stack like
 layers, each with its own color, and are adjusted with the mouse right on the model. They show in
-front, side and top views, without adding anything to the scene.
+the views facing the head, and can persist while you turn around it, without adding anything to the
+scene.
 
 ## Requirements
 

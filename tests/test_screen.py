@@ -20,6 +20,11 @@ class StrokeTest(unittest.TestCase):
             [(5, 10), (5, 90), (6, 90), (6, 10)],
         )
 
+    def test_a_slanted_segment_is_not_straight(self):
+        self.assertTrue(screen.straight((0, 5.0), (90, 5.2)))
+        self.assertTrue(screen.straight((5, 0), (5, 90)))
+        self.assertFalse(screen.straight((0, 0), (90, 4)))
+
     def test_shadow_goes_around_the_line(self):
         self.assertEqual(
             screen.stroke((10, 5.5), (90, 5.5), 1, grow=1),
@@ -46,6 +51,11 @@ class ShapeTest(unittest.TestCase):
     def test_extend_past_either_end(self):
         self.assertEqual(screen.extend((0, 0), (10, 0), after=5), ((0, 0), (15, 0)))
         self.assertEqual(screen.extend((0, 0), (0, 10), before=2), ((0, -2), (0, 10)))
+
+    def test_beside_goes_right_or_up_along_a_segment(self):
+        self.assertEqual(screen.beside((5, 5), (10, 0), (0, 0), 2), (7, 5))
+        self.assertEqual(screen.beside((5, 5), (0, 10), (0, 0), 2), (5, 7))
+        self.assertEqual(screen.beside((5, 5), (1, 1), (1, 1), 2), (7, 5))
 
     def test_rounded_rectangle_stays_inside_its_box(self):
         points = screen.rounded_rectangle(10, 20, 40, 16, 5)

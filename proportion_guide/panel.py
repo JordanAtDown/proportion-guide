@@ -12,7 +12,12 @@ BAR_SIDE_NAMES = {
     "WIDTH": ("Bottom", "Top"),
     "DEPTH": ("Bottom", "Top"),
 }
-INNER_LINE_NAMES = {"LINE": (), "HALF": ("Middle",), "THIRDS": ("1/3", "2/3")}
+
+
+def _inner_line_names(parts):
+    if parts == 2:
+        return ("Middle",)
+    return tuple(f"{index}/{parts}" for index in range(1, parts))
 
 
 class PROPORTIONGUIDE_UL_guides(bpy.types.UIList):
@@ -95,10 +100,12 @@ class PROPORTIONGUIDE_PT_guide(_ActiveGuidePanel, bpy.types.Panel):
         start_name, end_name = BOUND_NAMES[guide.axis]
 
         layout.row().prop(guide, "kind", expand=True)
-        row = layout.row(align=True)
-        row.label(text="Shown in:")
+        if guide.kind == "PARTS":
+            layout.prop(guide, "parts")
+        layout.label(text="Shown in:")
+        grid = layout.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
         for side in geometry.VIEWS[guide.axis]:
-            row.prop(guide, f"show_{side.lower()}", toggle=True)
+            grid.prop(guide, f"show_{side.lower()}", toggle=True)
 
         column = layout.column(align=True)
         if guide.kind == "LINE":
@@ -118,7 +125,32 @@ class PROPORTIONGUIDE_PT_guide(_ActiveGuidePanel, bpy.types.Panel):
             row = layout.row()
             row.enabled = guide.bar != "NONE"
             row.prop(guide, "show_fractions")
+            row = layout.row()
+            row.enabled = guide.bar != "NONE" and guide.show_fractions
+            row.prop(guide, "part_text")
         layout.operator("proportion_guide.guide_fit", icon="OBJECT_DATA")
+
+
+class PROPORTIONGUIDE_PT_free_view(_ActiveGuidePanel, bpy.types.Panel):
+    bl_label = "Free View"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        layout = self.layout
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        settings = context.scene.proportion_guide
+        guide = settings.active_guide
+
+        layout.prop(guide, "free_view")
+        column = layout.column()
+        column.active = guide.free_view
+        column.prop(settings, "free_angle", text="Shared Angle")
+        offsets = column.column(align=True)
+        offsets.label(text="Distance from Model:")
+        for side in geometry.VIEWS[guide.axis]:
+            if getattr(guide, f"show_{side.lower()}"):
+                offsets.prop(guide, f"offset_{side.lower()}")
 
 
 class PROPORTIONGUIDE_PT_names(_ActiveGuidePanel, bpy.types.Panel):
@@ -129,12 +161,13 @@ class PROPORTIONGUIDE_PT_names(_ActiveGuidePanel, bpy.types.Panel):
         layout.use_property_split = True
         layout.use_property_decorate = False
         guide = context.scene.proportion_guide.active_guide
-        fields = geometry.LABEL_FIELDS[guide.kind]
+        parts = geometry.part_count(guide)
+        fields = geometry.label_fields(parts)
         if guide.kind == "LINE":
             titles = ("Line",)
         else:
             start_name, end_name = BOUND_NAMES[guide.axis]
-            titles = (start_name, *INNER_LINE_NAMES[guide.kind], end_name)
+            titles = (start_name, *_inner_line_names(parts), end_name)
 
         column = layout.column(align=True)
         # Listed from the end to the start: for heights, the order seen on screen.
@@ -149,10 +182,13 @@ class PROPORTIONGUIDE_PT_length(_ActiveGuidePanel, bpy.types.Panel):
     def draw(self, context):
         layout = self.layout
         guide = context.scene.proportion_guide.active_guide
+        # Opposite views share their lines' length: one entry for each direction lines run in.
+        lengths = {}
         for side in geometry.VIEWS[guide.axis]:
-            across = geometry.cross_index(guide.axis, side)
+            lengths.setdefault(geometry.cross_index(guide.axis, side), []).append(side.title())
+        for across, sides in lengths.items():
             column = layout.column(align=True)
-            column.label(text=f"{side.title()} view ({'XYZ'[across]})")
+            column.label(text=f"{' and '.join(sides)} views ({'XYZ'[across]})")
             row = column.row(align=True)
             row.prop(guide, "extent_min", index=across, text="From")
             row.prop(guide, "extent_max", index=across, text="To")
@@ -196,6 +232,7 @@ CLASSES = (
     PROPORTIONGUIDE_UL_guides,
     PROPORTIONGUIDE_PT_guides,
     PROPORTIONGUIDE_PT_guide,
+    PROPORTIONGUIDE_PT_free_view,
     PROPORTIONGUIDE_PT_names,
     PROPORTIONGUIDE_PT_length,
     PROPORTIONGUIDE_PT_display,

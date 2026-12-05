@@ -1,9 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Handles to adjust the active guide in the view, while "Edit in View" is on."""
 
+import math
+
 import bpy
 from bpy.props import EnumProperty
-from bpy_extras.view3d_utils import location_3d_to_region_2d, region_2d_to_location_3d
+from bpy_extras.view3d_utils import (
+    location_3d_to_region_2d,
+    region_2d_to_origin_3d,
+    region_2d_to_vector_3d,
+)
 from mathutils import Matrix, Vector
 
 from . import geometry, paint, screen, view
@@ -55,13 +61,20 @@ def _grip_size(grip, upright, hovered, scale):
     return width * growth, height * growth, radius * growth
 
 
+def _view_of(context, guide):
+    """The view the guide is drawn as in the current region, None if it is not shown there."""
+    settings = context.scene.proportion_guide
+    direction = view.direction(context.region_data)
+    return view.of_guide(guide, direction, math.degrees(settings.free_angle))
+
+
 def _active_handles(context):
     """The grips of the active guide in a view: {handle: (position in pixels, upright)}."""
     guide = context.scene.proportion_guide.active_guide
     region, region_3d = context.region, context.region_data
     if not context.window_manager.proportion_guide_edit or guide is None:
         return {}
-    side = view.of_region(region_3d)
+    side = _view_of(context, guide)
     points = geometry.handles(guide, side) if side else {}
     if not points:
         return {}
@@ -75,9 +88,10 @@ def _active_handles(context):
     projected = ((key, project(point)) for key, point in points.items())
     grips = {key: (position, upright) for key, position in projected if position is not None}
     if "BAR" in grips:
-        x, y = grips["BAR"][0]
-        offset = FLIP_OFFSET * context.preferences.system.ui_scale
-        grips["FLIP"] = ((x + offset, y) if upright else (x, y + offset)), upright
+        bar = [project(point) for point in geometry.bar_segment(guide, side)]
+        if None not in bar:
+            offset = FLIP_OFFSET * context.preferences.system.ui_scale
+            grips["FLIP"] = screen.beside(grips["BAR"][0], *bar, offset), upright
     return grips
 
 
@@ -161,22 +175,25 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         guide = context.scene.proportion_guide.active_guide
         if guide is None or context.region_data is None:
             return {"CANCELLED"}
-        self._view = view.of_region(context.region_data)
+        self._view = _view_of(context, guide)
         points = geometry.handles(guide, self._view) if self._view else {}
         if self.handle not in points:
             return {"CANCELLED"}
         self._anchor = Vector(points[self.handle])
         self._saved = geometry.snapshot(guide)
         self._grabbed = self._under_mouse(context, event)
+        if self._grabbed is None:
+            return {"CANCELLED"}
         context.window_manager.modal_handler_add(self)
         return {"RUNNING_MODAL"}
 
     def modal(self, context, event):
         guide = context.scene.proportion_guide.active_guide
         if event.type == "MOUSEMOVE":
-            moved = self._under_mouse(context, event) - self._grabbed
-            geometry.drag(guide, self._view, self.handle, self._saved, moved)
-            redraw_views()
+            under = self._under_mouse(context, event)
+            if under is not None:
+                geometry.drag(guide, self._view, self.handle, self._saved, under - self._grabbed)
+                redraw_views()
         elif event.type == "LEFTMOUSE" and event.value == "RELEASE":
             return {"FINISHED"}
         elif event.type in {"RIGHTMOUSE", "ESC"}:
@@ -186,9 +203,18 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         return {"RUNNING_MODAL"}
 
     def _under_mouse(self, context, event):
-        """World position under the mouse, at the depth of the dragged handle."""
+        """World position under the mouse in the plane of the lines, maybe seen askew."""
+        region, region_3d = context.region, context.region_data
         mouse = (event.mouse_region_x, event.mouse_region_y)
-        return region_2d_to_location_3d(context.region, context.region_data, mouse, self._anchor)
+        index = geometry.NORMAL_INDEX[self._view]
+        point = geometry.on_plane(
+            region_2d_to_origin_3d(region, region_3d, mouse),
+            region_2d_to_vector_3d(region, region_3d, mouse),
+            index,
+            self._anchor[index],
+            forward_only=region_3d.is_perspective,
+        )
+        return None if point is None else Vector(point)
 
 
 class PROPORTIONGUIDE_GT_handle(bpy.types.Gizmo):

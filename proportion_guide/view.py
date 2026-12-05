@@ -1,27 +1,39 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Which side a 3D view faces. Plain Python: no Blender dependency."""
+"""Which view of a guide a 3D view stands for. Plain Python: no Blender dependency."""
 
 import math
 
-from .geometry import NORMAL_INDEX
+from . import geometry
 
-TOLERANCE_DEGREES = 1.0
+ALIGNED_DEGREES = 1.0  # within this angle, a view looks straight along an axis
 
 
-def facing(view_direction, tolerance_degrees=TOLERANCE_DEGREES):
-    """ "FRONT", "SIDE" or "TOP" when looking straight along an axis, either way; else None."""
-    length = math.sqrt(sum(component * component for component in view_direction))
+def deviation(direction, view):
+    """Degrees between `direction`, from the scene to the viewer, and that of a view."""
+    length = math.sqrt(sum(component * component for component in direction))
     if not length:
-        return None
-    threshold = math.cos(math.radians(tolerance_degrees))
-    for view, index in NORMAL_INDEX.items():
-        if abs(view_direction[index]) / length >= threshold:
-            return view
-    return None
+        return 180.0
+    cosine = direction[geometry.NORMAL_INDEX[view]] * geometry.VIEWER_SIDE[view] / length
+    return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
 
 
-def of_region(region_3d):
-    """The side a `RegionView3D` faces."""
-    # The third row of the view matrix points from the scene towards the viewer. Unlike
-    # `view_rotation`, it also holds when looking through a camera.
-    return facing(region_3d.view_matrix[2][:3])
+def facing(direction, views, tolerance=ALIGNED_DEGREES):
+    """The view among `views` closest to `direction`, None if all are past the tolerance."""
+    angle, view = min(((deviation(direction, view), view) for view in views), default=(0, None))
+    return view if view and angle <= tolerance else None
+
+
+def of_guide(guide, direction, free_angle):
+    """The view a guide is drawn as when looked at from `direction`, None if it is not shown.
+
+    A guide persisting in free views stays until `free_angle` degrees away from one of its views.
+    """
+    views = [view for view in geometry.VIEWS[guide.axis] if geometry.shown(guide, view)]
+    tolerance = max(free_angle, ALIGNED_DEGREES) if guide.free_view else ALIGNED_DEGREES
+    return facing(direction, views, tolerance)
+
+
+def direction(region_3d):
+    """The direction from the scene to the viewer of a `RegionView3D`."""
+    # The third row of the view matrix. Unlike `view_rotation`, it also holds through a camera.
+    return tuple(region_3d.view_matrix[2][:3])

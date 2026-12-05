@@ -5,6 +5,20 @@ What is new in each version of Proportion Guide. Pending changes go under "Unrel
 
 ## [Unreleased]
 
+### Added
+
+- *Parts* guides, divided into 2 to 6 equal parts, each line with its own name.
+- *Part Text*: a text of your own, such as *one eye*, written beside each part of a divided guide
+  instead of its fraction.
+- *Persist in Free View*: a guide stays in front of the model while the view is turned away from one
+  of its views, up to an angle shared by all the guides, and can still be edited there. Its distance
+  from the model is adjusted for each view.
+
+### Changed
+
+- Back, bottom, right and left views each have their own toggle; *Front* also covered the back view,
+  *Top* the bottom view and *Side* both sides. Guides of existing files show where they did.
+
 ## [1.1.0] - 2026-12-05
 
 ### Changed

@@ -4,6 +4,8 @@
 Everything is drawn in screen space, on top of the model, so that thin lines stay sharp.
 """
 
+import math
+
 import blf
 import bpy
 import gpu
@@ -25,12 +27,18 @@ TEXT_SHADOW_BLUR = 5
 _handles = []
 
 
-def _guides_in_view(context, side):
-    """Each guide shown in the current view with its lines, in drawing order."""
+def _guides_in_view(context):
+    """Each guide shown here, in drawing order: (guide, view it is drawn as, lines)."""
+    settings = context.scene.proportion_guide
+    direction = view.direction(context.region_data)
+    free_angle = math.degrees(settings.free_angle)
+    drawn = []
     # The first guide of the list is drawn last, over the others.
-    guides = reversed(context.scene.proportion_guide.guides)
-    drawn = ((guide, geometry.guide_lines(guide, side)) for guide in guides)
-    return [(guide, lines) for guide, lines in drawn if lines]
+    for guide in reversed(settings.guides):
+        side = view.of_guide(guide, direction, free_angle)
+        if side:
+            drawn.append((guide, side, geometry.guide_lines(guide, side)))
+    return drawn
 
 
 def _line_width(guide, scale):
@@ -59,15 +67,23 @@ def _segments(guide, lines, side, project, width):
     return segments
 
 
+def _paint_line(segment, width, grow, color):
+    """A line `width` pixels wide, enlarged by `grow` pixels: sharp when straight, else smooth."""
+    if screen.straight(*segment):
+        paint.fill(screen.stroke(*segment, width, grow), color)
+    else:  # seen askew, in a free view
+        paint.strokes([screen.extend(*segment, grow, grow)], width + 2 * grow, color)
+
+
 def _draw_guide_lines(segments, guide, width, scale):
     grow = max(1, round(SHADOW_PIXELS * scale))
     shadow = (0.0, 0.0, 0.0, SHADOW_ALPHA * guide.opacity)
     color = (*guide.color, guide.opacity)
     # Every shadow first, so that none of them cuts across a line of the same guide.
     for segment in segments:
-        paint.fill(screen.stroke(*segment, width, grow), shadow)
+        _paint_line(segment, width, grow, shadow)
     for segment in segments:
-        paint.fill(screen.stroke(*segment, width), color)
+        _paint_line(segment, width, 0, color)
 
 
 def _label_corner(anchor, other, width, height, gap):
@@ -102,7 +118,7 @@ def _texts(guide, lines, side, project):
 
 
 def _draw_text(settings, guide, text, is_name, anchor, other, scale):
-    """A name, or a slightly smaller fraction, with the text style shared by all the guides."""
+    """A name, or a slightly smaller part text, with the text style shared by all the guides."""
     blf.size(FONT, settings.text_size * scale * (1.0 if is_name else FRACTION_SCALE))
     # Measured on fixed letters, so that every label has the same height and baseline.
     text_height = blf.dimensions(FONT, "H")[1]
@@ -130,10 +146,7 @@ def _draw_text(settings, guide, text, is_name, anchor, other, scale):
 def _draw():
     context = bpy.context
     region, region_3d = context.region, context.region_data
-    side = view.of_region(region_3d)
-    if side is None:
-        return
-    drawn = _guides_in_view(context, side)
+    drawn = _guides_in_view(context)
     if not drawn:  # without lines there are no handles either
         return
     scale = context.preferences.system.ui_scale
@@ -144,11 +157,11 @@ def _draw():
         return None if position is None else (position.x, position.y)
 
     # All the lines before all the texts: no line crosses a name.
-    for guide, lines in drawn:
+    for guide, side, lines in drawn:
         width = _line_width(guide, scale)
         segments = _segments(guide, lines, side, project, width)
         _draw_guide_lines(segments, guide, width, scale)
-    for guide, lines in drawn:
+    for guide, side, lines in drawn:
         for text in _texts(guide, lines, side, project):
             _draw_text(context.scene.proportion_guide, guide, *text, scale)
     handles.paint_handles(context)

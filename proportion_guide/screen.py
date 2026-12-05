@@ -23,6 +23,22 @@ def extend(start, end, before=0.0, after=0.0):
     )
 
 
+def beside(point, start, end, distance):
+    """The point `distance` pixels from `point`, parallel to a segment, going right or up."""
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length = math.hypot(dx, dy)
+    if not length:
+        return point[0] + distance, point[1]
+    if (dx if abs(dx) >= abs(dy) else dy) < 0:
+        distance = -distance
+    return point[0] + dx / length * distance, point[1] + dy / length * distance
+
+
+def straight(start, end):
+    """Whether a segment runs along the pixel grid, horizontally or vertically."""
+    return any(abs(end[i] - start[i]) < _STRAIGHT for i in (0, 1))
+
+
 def stroke(start, end, width, grow=0):
     """Corners of a line `width` pixels wide, enlarged by `grow` pixels all around.
 

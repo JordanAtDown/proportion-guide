@@ -3,8 +3,9 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Proportion Guide is a Blender extension (4.5 LTS and newer, developed on 5.3) that draws proportion
-guides over the 3D view, for sculpting a head. A guide is a single line, or a half or thirds division between two bounds; guides
-are independent layers. Do not add features beyond what has been specified: ask first.
+guides over the 3D view, for sculpting a head. A guide is a single line, or a division into equal
+parts (half, thirds, or 2 to 6 parts) between two bounds; guides are independent layers. Do not add
+features beyond what has been specified: ask first.
 
 ## Commands
 
@@ -39,7 +40,7 @@ All in `proportion_guide/`:
 | `properties.py` | The data, stored on the scene                               |
 | `geometry.py`   | Lines, handles and drags in world space (**no `bpy`**)      |
 | `screen.py`     | Shapes in region pixels (**no `bpy`**)                      |
-| `view.py`       | Which side a view faces (**no `bpy`** import)               |
+| `view.py`       | Which view of a guide a 3D view shows (**no `bpy`** import) |
 | `draw.py`       | The one screen-space `SpaceView3D` draw handler             |
 | `handles.py`    | Grips to drag or click in the view                          |
 | `paint.py`      | GPU calls, with Blender's built-in shaders                  |

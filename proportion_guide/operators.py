@@ -42,6 +42,7 @@ def _active_object_box(context):
 
 
 def _fit(guide, box):
+    guide.box_min, guide.box_max = box
     guide.start, guide.end, guide.extent_min, guide.extent_max = geometry.fit(
         guide.kind, guide.axis, *box
     )
