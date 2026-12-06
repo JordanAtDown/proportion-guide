@@ -1,7 +1,7 @@
 [project]
 name = "proportion-guide"
 version = "0.0.0"  # unused: the release version lives in blender_manifest.toml
-description = "Proportion Guide, a Blender extension"
+description = "Sculpt Guides, a Blender extension"
 requires-python = "==3.13.*"  # Python bundled with Blender 5.3
 
 [dependency-groups]

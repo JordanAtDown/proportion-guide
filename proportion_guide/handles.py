@@ -241,7 +241,7 @@ class PROPORTIONGUIDE_GT_handle(bpy.types.Gizmo):
 
 class PROPORTIONGUIDE_GGT_handles(bpy.types.GizmoGroup):
     bl_idname = "PROPORTIONGUIDE_GGT_handles"
-    bl_label = "Proportion Guide Handles"
+    bl_label = "Sculpt Guides Handles"
     bl_space_type = "VIEW_3D"
     bl_region_type = "WINDOW"
     bl_options = {"PERSISTENT", "SHOW_MODAL_ALL"}  # a 2D group: positions are in pixels

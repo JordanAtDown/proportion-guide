@@ -1,4 +1,4 @@
-# Contribuer à Proportion Guide
+# Contribuer à Sculpt Guides
 
 ## Prérequis
 

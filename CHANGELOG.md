@@ -1,6 +1,6 @@
 # Changelog
 
-What is new in each version of Proportion Guide. Pending changes go under "Unreleased", in the
+What is new in each version of Sculpt Guides. Pending changes go under "Unreleased", in the
 `### Added`, `### Changed`, `### Fixed` or `### Removed` subsections.
 
 ## [Unreleased]
@@ -19,6 +19,8 @@ What is new in each version of Proportion Guide. Pending changes go under "Unrel
 
 ### Changed
 
+- The extension is renamed *Sculpt Guides*, and so is its sidebar tab. Guides of existing files are
+  untouched.
 - Back, bottom, right and left views each have their own toggle; *Front* also covered the back view,
   *Top* the bottom view and *Side* both sides. Guides of existing files show where they did.
 - Guides are added with four icons, *Line*, *Half*, *Thirds* and *Custom*, with horizontal lines.

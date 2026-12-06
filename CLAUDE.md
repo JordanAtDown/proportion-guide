@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Proportion Guide is a Blender extension (4.5 LTS and newer, developed on 5.3) that draws proportion
+Sculpt Guides is a Blender extension (4.5 LTS and newer, developed on 5.3) that draws proportion
 guides over the 3D view, for sculpting a head. A guide is a single line, or a division into equal
 parts (half, thirds, or 2 to 6 parts) between two bounds; guides are independent layers. Do not add
 features beyond what has been specified: ask first.
@@ -87,6 +87,9 @@ export WSLENV=BLENDER_USER_RESOURCES/p            # only for a Windows blender.e
 
 - Only `proportion_guide/` goes into the zip. Use relative imports there: Blender loads installed
   extensions under a different package name.
+- The extension is named *Sculpt Guides*, but its id stays `proportion_guide` (package, `bl_idname`s,
+  `scene.proportion_guide`, zip name): it is the one under review on extensions.blender.org and the
+  one saved in users' .blend files. Do not rename it.
 - `proportion_guide/blender_manifest.toml` holds the only release version; the one in
   `pyproject.toml` is a placeholder.
 - A change visible to users of the extension adds a line under `## [Unreleased]` in

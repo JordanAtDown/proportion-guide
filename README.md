@@ -1,4 +1,4 @@
-# Proportion Guide
+# Sculpt Guides
 
 [![CI](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml/badge.svg)](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml)
 
@@ -16,7 +16,7 @@ Blender 4.5 LTS or newer.
 
 ## Installation
 
-Proportion Guide has been submitted to Blender Extensions, where it is
+Sculpt Guides has been submitted to Blender Extensions, where it is
 [awaiting review](https://extensions.blender.org/approval-queue/proportion-guide/#about). Until it
 is approved, install it from GitHub:
 
@@ -30,7 +30,7 @@ To update the extension, install the zip of the new version the same way.
 ## Getting started
 
 1. Select the head and switch to the front view (`Numpad 1`).
-2. Open the sidebar of the 3D view (`N`), *Proportion Guide* tab, and add a guide.
+2. Open the sidebar of the 3D view (`N`), *Sculpt Guides* tab, and add a guide.
 3. Adjust it with its handles; close its padlock in the list to go back to sculpting.
 
 Hover over a button or a handle to see what it does.
