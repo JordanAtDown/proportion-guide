@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Sculpt Guides extension for Blender."""
 
-from . import draw, handles, operators, panel, placement, properties
+from . import operators, placement, properties
+from .ui import draw, handles, panel
 
 # The data first: the other modules rely on it.
 _MODULES = (properties, placement, operators, handles, panel, draw)

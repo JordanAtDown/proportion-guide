@@ -3,7 +3,7 @@ schema_version = "1.0.0"
 id = "proportion_guide"
 version = "1.2.0"
 name = "Sculpt Guides"
-tagline = "Readable head proportion guides over the 3D view"
+tagline = "Sculpt guides over the 3D view"
 maintainer = "Jordan"
 type = "add-on"
 

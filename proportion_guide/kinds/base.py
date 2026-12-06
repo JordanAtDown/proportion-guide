@@ -1,0 +1,333 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The kinds of guides, each one an object that knows how to place, draw and move its guides.
+
+Plain Python: no Blender dependency. A guide stored in the scene is only data; everything it does
+is asked of its kind, found with `of(guide)`. The rest of the extension never tests which kind a
+guide is: it reads the capabilities below, and calls the methods.
+
+    GuideKind
+    ├── FlatKind          2D guides, lying in a plane facing one of the six views
+    │   ├── LineKind      lines, and divisions between two bounds        (lines.py)
+    │   ├── Circle                                                       (rounds.py)
+    │   └── Tilt                                                         (tilts.py)
+    └── VolumeKind        volumes, seen alike from every direction
+        ├── Sphere                                                       (spheres.py)
+        └── Cube                                                         (cubes.py)
+
+To add a kind of guide:
+
+1. Write a class deriving from `FlatKind` or `VolumeKind` (or from an existing kind), give it an
+   `id`, a `label` and a `description`, and implement its abstract methods.
+2. Decorate it with `@register`, and import its module in `kinds/__init__.py`. The order of the
+   imports there is the order of the buttons, and of the `kind` enum saved in .blend files: only
+   add at the end.
+3. Add its pictogram, `kind.<ID>`, to `pictograms.py`.
+
+A property it needs and no kind has yet goes in `properties.py`, with a default that older files
+can take.
+"""
+
+import enum
+from abc import ABC, abstractmethod
+from typing import NamedTuple
+
+from ..core import view
+from ..core.view import Sight
+
+_REGISTRY = {}
+
+
+class Dimension(enum.Enum):
+    """Flat guides lie in a plane; volumes fill the space."""
+
+    FLAT = "2D"
+    VOLUME = "Volume"
+
+
+# The tag of the lines that dragging a handle changes, when it changes every one of them.
+ALL = "*"
+
+
+class Segment(NamedTuple):
+    """A straight stroke between two world points. It is lengthened on screen where `before` or
+    `after` is set, so that it meets the stroke it joins on the same pixel. Its `tag` names what it
+    is, so that a handle can say which lines it changes (see `GuideKind.handle_lines`)."""
+
+    start: tuple
+    end: tuple
+    before: bool = False
+    after: bool = False
+    tag: str = ""
+
+
+class Curve(NamedTuple):
+    """A polyline through world points, closed on itself if asked, with a `tag` like a segment."""
+
+    points: tuple
+    closed: bool = False
+    tag: str = ""
+
+
+class Text(NamedTuple):
+    """A text written past `anchor`, going away from `other`, both world points.
+
+    With `by_screen`, the one of the two points further right, or higher, is the anchor.
+    """
+
+    text: str
+    is_name: bool
+    anchor: tuple
+    other: tuple
+    by_screen: bool = False
+
+
+class Drawing(NamedTuple):
+    """What a guide draws in a view, in world space."""
+
+    segments: tuple = ()
+    curves: tuple = ()
+    texts: tuple = ()
+
+    def stressed(self, tags):
+        """Split the lines in those with one of the `tags` (all of them for `ALL`) and the others,
+        as two drawings without texts."""
+
+        def linked(line):
+            return ALL in tags or line.tag in tags
+
+        def part(wanted):
+            return Drawing(
+                tuple(line for line in self.segments if linked(line) is wanted),
+                tuple(line for line in self.curves if linked(line) is wanted),
+            )
+
+        return part(True), part(False)
+
+
+class GuideKind(ABC):
+    """A kind of guide. Subclasses are registered once, and hold no state: guides are the data."""
+
+    id: str
+    label: str
+    description: str
+    dimension: Dimension
+    # Kinds of one family can be turned into each other: they store their guides the same way.
+    family: str
+
+    # What the sidebar offers, and the operators accept, for a guide of this kind.
+    uses_views = False  # where it is shown, and whether it persists in free views
+    uses_direction = False  # horizontal or vertical
+    uses_bar = False  # a bar joining its lines
+    uses_parts = False  # a count of equal parts chosen by the user
+    uses_rings = False  # a count of concentric rings chosen by the user
+    uses_angle = False  # an angle chosen by the user
+    uses_inner = False  # lines inside it, chosen among a few: none, half, thirds or a cross
+    uses_median = False  # medians cutting it in slices, none, half, thirds or a chosen count
+    uses_shape = False  # a shape chosen between a sphere and an ellipsoid
+    uses_sides = False  # its sides cut off by two planes, as in the method of Loomis
+
+    # Its handles, by key, with what each one does.
+    handle_help: dict = {}
+    # The handles whose arrows point up and down, whatever way the rest of the guide runs.
+    vertical_handles: frozenset = frozenset()
+    # The handles that can also be dragged along one axis of the world, chosen with its key.
+    axis_handles: frozenset = frozenset()
+    # The lines a handle changes, by tag, for the handles that do not change all of them.
+    handle_lines: dict = {}
+    # The lines drawn in a color of their own: their tag, and the setting that holds their color.
+    accent_colors: dict = {}
+    # The handles that move by steps, with the size of a step as it is said, unless Shift is held.
+    snapped_handles: dict = {}
+    # The handle the grip recentering the guide sits beside.
+    recenter_anchor = "CENTER"
+
+    # What the names written at the guide are called in the sidebar.
+    names_title = "Names"
+
+    def siblings(self):
+        """The kinds a guide of this kind can be turned into, itself included."""
+        return [kind for kind in all_kinds() if kind.family == self.family]
+
+    def default_name(self, axis_label):
+        """The name a new guide gets, before it is made unique."""
+        return self.label
+
+    def has_parts_field(self, guide):
+        """Whether the sidebar asks for a count of parts, for this guide."""
+        return self.uses_parts
+
+    def has_side_cut(self, guide):
+        """Whether the sidebar asks how far its side planes stand, for this guide."""
+        return False
+
+    def has_fractions(self, guide):
+        """Whether the guide writes a text for each of its parts."""
+        return False
+
+    # Where a guide is seen from.
+    @abstractmethod
+    def sight(self, guide, direction, eye):
+        """The `Sight` of a guide from a viewer, None if it is not shown there."""
+
+    # Placing it around a model.
+    @abstractmethod
+    def frame(self, guide, guides, box):
+        """Place a guide around a world-space box, `guides` being all those of the scene."""
+
+    @abstractmethod
+    def follow(self, guide, before, after):
+        """Move and resize a guide as the box of its object went from `before` to `after`."""
+
+    # Drawing it.
+    @abstractmethod
+    def drawing(self, guide, sight):
+        """The `Drawing` of a guide, nothing if it is not shown."""
+
+    @abstractmethod
+    def label_fields(self, guide):
+        """The guide fields holding its names, in the order they are listed."""
+
+    @abstractmethod
+    def label_titles(self, guide):
+        """What each of those fields is for, for the placeholder of its text field."""
+
+    @abstractmethod
+    def recenter(self, guide, box):
+        """Move a guide to the middle of a world-space box, keeping its size."""
+
+    # Moving it by its handles.
+    @abstractmethod
+    def handles(self, guide, sight):
+        """Position of each draggable point of a guide, by key of `handle_help`."""
+
+    @abstractmethod
+    def snapshot(self, guide):
+        """Everything a drag can change, to measure it from and to cancel it."""
+
+    @abstractmethod
+    def restore(self, guide, saved):
+        """Put back what `snapshot` returned."""
+
+    @abstractmethod
+    def drag_plane(self, guide, sight, anchor):
+        """The plane a handle at `anchor` slides in: (point on it, normal)."""
+
+    @abstractmethod
+    def drag(self, guide, sight, handle, saved, moved):
+        """Apply to a guide the drag of a handle by the world vector `moved`, from `saved`."""
+
+    def vertical_grips(self, guide, sight):
+        """The keys of the handles whose arrows point up and down, as the guide is seen."""
+        return self.vertical_handles
+
+    def lines_of(self, handle):
+        """The tags of the lines of its drawing that dragging a handle changes, `ALL` if it changes
+        them all. The view stresses them while the handle is hovered or dragged."""
+        return self.handle_lines.get(handle, frozenset({ALL}))
+
+    def make_round(self, guide):
+        """Give a guide its round shape. Nothing by default."""
+        return None
+
+    def snap(self, guide, handle):
+        """Round to its steps what a drag of a stepped handle set. Nothing by default."""
+        return None
+
+    def main_segment(self, guide, sight):
+        """Two world points along the way the guide runs, to turn its grips: None if it has none."""
+        return None
+
+    def bar_segment(self, guide, sight):
+        """Both ends of the bar of a guide, None if it has none."""
+        return None
+
+
+class FlatKind(GuideKind, ABC):
+    """A guide lying in a plane facing one of the six views, shown in those it is turned on for."""
+
+    dimension = Dimension.FLAT
+    uses_views = True
+
+    def sight(self, guide, direction, eye):
+        side = view.of_guide(guide, direction, eye is not None)
+        return Sight(side, direction, eye) if side else None
+
+
+class VolumeKind(GuideKind, ABC):
+    """A guide filling the space: it looks the same from everywhere, so it is shown whenever it is
+    visible, in any view and any projection."""
+
+    dimension = Dimension.VOLUME
+    # Seen from everywhere, a volume has no plane of its own to be moved in: it can also be moved
+    # along an axis.
+    axis_handles = frozenset({"CENTER"})
+
+    def sight(self, guide, direction, eye):
+        return Sight(None, direction, eye) if guide.visible else None
+
+
+def register(cls):
+    """Add a kind of guide, once. Use as a class decorator."""
+    if cls.id in _REGISTRY:
+        raise ValueError(f"The kind {cls.id} is already registered")
+    _REGISTRY[cls.id] = cls()
+    return cls
+
+
+def all_kinds():
+    """Every kind, in the order they were registered."""
+    return tuple(_REGISTRY.values())
+
+
+def get(identifier):
+    """The kind with an identifier, as stored in the `kind` of a guide."""
+    all_kinds()
+    return _REGISTRY[identifier]
+
+
+def of(guide):
+    """The kind of a guide."""
+    return get(guide.kind)
+
+
+def by_dimension():
+    """The kinds of each dimension, in order: [(dimension, [kind, ...]), ...]."""
+    return [
+        (dimension, [kind for kind in all_kinds() if kind.dimension is dimension])
+        for dimension in Dimension
+    ]
+
+
+def families_of(dimension):
+    """The kinds of a dimension grouped by family, in order of appearance: [[kind, ...], ...]."""
+    groups = {}
+    for kind in all_kinds():
+        if kind.dimension is dimension:
+            groups.setdefault(kind.family, []).append(kind)
+    return list(groups.values())
+
+
+def rows(dimension):
+    """The kinds of a dimension as the rows of buttons to add them: [[kind, ...], ...].
+
+    A family of several kinds makes a row; those alone in theirs share one.
+    """
+    families = families_of(dimension)
+    rows = [family for family in families if len(family) > 1]
+    alone = [family[0] for family in families if len(family) == 1]
+    return rows + ([alone] if alone else [])
+
+
+def handle_keys():
+    """The key of every handle any kind has, once each."""
+    return tuple(dict.fromkeys(key for kind in all_kinds() for key in kind.handle_help))
+
+
+def describe_handle(key):
+    """What dragging a handle does, for its tooltip."""
+    return next((kind.handle_help[key] for kind in all_kinds() if key in kind.handle_help), "")
+
+
+def sight_of_region(guide, region_3d):
+    """What a `RegionView3D` sees of a guide, None if it is not shown there."""
+    return of(guide).sight(guide, view.direction(region_3d), view.eye(region_3d))

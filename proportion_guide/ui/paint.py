@@ -4,7 +4,7 @@
 import gpu
 from gpu_extras.batch import batch_for_shader
 
-from . import screen
+from ..core import screen
 
 # Rings of a soft shadow: (how far past the shape, opacity).
 _SHADOW = ((3.5, 0.07), (2.5, 0.11), (1.5, 0.16))

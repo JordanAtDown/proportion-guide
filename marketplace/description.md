@@ -1,32 +1,27 @@
-Highly readable proportion guides drawn over the 3D view, for sculpting a head.
+Sculpt guides drawn over the 3D view, for sculpting an object.
 
-Annotations are tedious to adjust, and wireframe reference objects are easy to lose against the
-model. Proportion Guide draws crisp colored lines on top of your sculpt that you can read at a
-glance and adjust right in the view.
+Sculpt Guides lays colored lines on top of your sculpt. They are easy to read at a glance, and you
+adjust them right in the view.
 
 ## Features
 
-- **Line, half, thirds and custom guides** (up to six equal parts), horizontal or vertical: for
-  height, width and depth. Move a bound and the lines in between follow.
-- **Guides stack like layers**, each with its own color, order, visibility, line width, opacity and
-  line names such as *Hairline* or *Browline*.
-- **A bar joins the lines** of a divided guide, with the fractions or a text of your own beside
-  it. Drag it to move the whole guide, or send it to the other side.
-- **Adjust with the mouse** using handles right in the view.
-- **Front, back, side, top and bottom views**: choose in which of them each guide appears, quad and
-  camera views included.
-- **Free or fixed**: a free guide stays in front of the model while you turn the view, up to the
-  angle you choose; a fixed one shows only in orthographic views looking straight at it.
-- **Nothing is added to your scene.** Guides are not objects, cannot be selected by accident, and
-  are saved in your .blend file.
+- **Lines and divisions**: a single line, a half, thirds, or up to six equal parts, horizontal or
+  vertical. Move a bound and the lines in between follow.
+- **Circles, crosses, tilted lines, spheres and cubes**: a circle (with lines across it or concentric rings),
+  a cross and a line at any angle that show in the views you choose, and a sphere (which stretches into an ellipsoid) or a cube seen alike from every direction, cut by named medians.
+- **Center in one click**: a grip in the view puts a guide back on its model.
+- **Layers**: each guide has its own color, name, order, visibility, width and opacity.
+- **Handles in the view**: drag them with the mouse, and choose the views where each guide shows.
+- **Free or fixed**: a free guide stays in front of the model as you turn the view; a fixed one
+  only shows in views looking straight at it.
+- **Nothing added to your scene**: guides are not objects, and are saved in your .blend file.
 
 ## Getting started
 
-1. Select the head and switch to the front view (`Numpad 1`).
-2. Open the sidebar of the 3D view (`N`), *Proportion Guide* tab, and add a guide.
-3. Adjust it with its handles; close its padlock in the list to go back to sculpting.
-
-Hover over a button or a handle to see what it does.
+1. Select the object.
+2. Open the sidebar of the 3D view (`N`), go to the **Sculpt Guides** tab and add a guide.
+3. Adjust it with its handles.
+4. Sculpt.
 
 ## Feedback
 

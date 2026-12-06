@@ -20,7 +20,9 @@ from bpy.props import (
     StringProperty,
 )
 
-from . import geometry, placement
+from . import kinds, placement
+from .core import geometry
+from .kinds import lines, rounds, spheres
 
 AXES = (
     ("HEIGHT", "Horizontal", "Horizontal lines: of the height, or of the depth seen from above"),
@@ -33,12 +35,8 @@ ORIENTATIONS = (
     ("VERTICAL", "Vertical", "Vertical lines in every view: width, or depth from the side"),
 )
 
-KINDS = (
-    ("LINE", "Line", "A single line"),
-    ("HALF", "Half", "Two bounds and the line in the middle"),
-    ("THIRDS", "Thirds", "Two bounds and the two lines cutting them into three equal parts"),
-    ("PARTS", "Custom", "Two bounds and lines cutting them into a chosen number of equal parts"),
-)
+# Defined by the kinds themselves: one more kind is one more item, always at the end.
+KINDS = tuple((kind.id, kind.label, kind.description) for kind in kinds.all_kinds())
 
 BARS = (
     ("NONE", "None", "Lines are not joined"),
@@ -73,7 +71,7 @@ KIND_LABELS = {identifier: label for identifier, label, _description in KINDS}
 
 
 def default_name(axis, kind):
-    return f"{AXIS_LABELS[axis]} {KIND_LABELS[kind]}"
+    return kinds.get(kind).default_name(AXIS_LABELS[axis])
 
 
 def unique_name(base, guides):
@@ -88,7 +86,7 @@ def unique_name(base, guides):
 def has_default_name(guide):
     """Whether a guide still carries a name it was given, rather than one of the user's own."""
     labels = (AXIS_LABELS[guide.axis], FORMER_AXIS_LABELS[guide.axis])
-    names = {f"{axis} {kind}" for axis in labels for kind in KIND_LABELS.values()}
+    names = {kind.default_name(label) for label in labels for kind in kinds.all_kinds()}
     return re.sub(r"\.\d{3}$", "", guide.name) in names
 
 
@@ -125,6 +123,12 @@ def _place_around_target(guide, context):
     box = placement.object_box(guide.target, context.evaluated_depsgraph_get())
     if box:
         placement.frame(guide, guide.id_data.proportion_guide.guides, box)
+    redraw_views()
+
+
+def _shape_changed(guide, context):
+    if guide.shape == "SPHERE":
+        kinds.of(guide).make_round(guide)
     redraw_views()
 
 
@@ -245,8 +249,105 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
         name="Parts",
         description="Number of equal parts between the bounds",
         default=4,
-        min=geometry.MIN_PARTS,
-        max=geometry.MAX_PARTS,
+        min=lines.MIN_PARTS,
+        max=lines.MAX_PARTS,
+        update=redraw_views,
+    )
+    # Where a round guide is, in world space, and how large.
+    center: _reach("Center")
+    radius: FloatProperty(
+        name="Radius",
+        description="Radius of the circle or the sphere",
+        default=0.5,
+        min=rounds.MIN_RADIUS,
+        unit="LENGTH",
+        step=1,
+        precision=3,
+        update=redraw_views,
+    )
+    half_size: FloatVectorProperty(
+        name="Half Size",
+        description="Half of the width, depth and height of a cube",
+        size=3,
+        default=(0.5, 0.5, 0.5),
+        min=rounds.MIN_RADIUS,
+        subtype="XYZ",
+        unit="LENGTH",
+        precision=3,
+        update=redraw_views,
+    )
+    angle: FloatProperty(
+        name="Angle",
+        description="How far the tilted line is turned from the horizontal, counter-clockwise",
+        subtype="ANGLE",
+        default=0.0,
+        min=-math.pi,
+        max=math.pi,
+        update=redraw_views,
+    )
+    inner: EnumProperty(
+        name="Inside",
+        description="The lines inside a circle",
+        items=rounds.INNERS,
+        default="NONE",
+        update=redraw_views,
+    )
+    shape: EnumProperty(
+        name="Shape",
+        description="A sphere resized as a whole, or an ellipsoid stretched along each dimension",
+        items=spheres.SHAPES,
+        default="SPHERE",
+        update=_shape_changed,
+    )
+    sides: EnumProperty(
+        name="Sides",
+        description="Whether two vertical planes cut the sides of a sphere off, as Loomis does",
+        items=rounds.SIDES,
+        default="NONE",
+        update=redraw_views,
+    )
+    side_color: FloatVectorProperty(
+        name="Side Color",
+        description="The color of the cuts of the sides, to tell them from the medians",
+        subtype="COLOR_GAMMA",
+        size=3,
+        min=0.0,
+        max=1.0,
+        default=(0.98, 0.80, 0.08),
+        update=redraw_views,
+    )
+    side_cut: FloatProperty(
+        name="Cut",
+        description="How far from the center the side planes stand, by fraction of the radius",
+        subtype="FACTOR",
+        default=rounds.SIDE_CUT,
+        min=rounds.MIN_SIDE_CUT,
+        max=rounds.MAX_SIDE_CUT,
+        update=redraw_views,
+    )
+    median: EnumProperty(
+        name="Median",
+        description="The medians cutting a sphere or a cube in horizontal slices of equal height",
+        items=rounds.MEDIANS,
+        default="NONE",
+        update=redraw_views,
+    )
+    radius_up: FloatProperty(
+        name="Vertical Radius",
+        description="Half of the length of the vertical line of a cross",
+        default=0.5,
+        min=rounds.MIN_RADIUS,
+        unit="LENGTH",
+        step=1,
+        precision=3,
+        update=redraw_views,
+    )
+    rings: IntProperty(
+        name="Rings",
+        description="Number of concentric rings, the outline being the last one",
+        default=1,
+        min=rounds.MIN_RINGS,
+        max=rounds.MAX_RINGS,
         update=redraw_views,
     )
     text_size: IntProperty(

@@ -1,0 +1,223 @@
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import bpy  # noqa: F401  (must be loaded before the extension)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from proportion_guide import kinds  # noqa: E402
+from proportion_guide.core import pictograms  # noqa: E402
+from proportion_guide.kinds import Dimension, base  # noqa: E402
+from proportion_guide.ui import handles  # noqa: E402
+
+
+class RegistryTest(unittest.TestCase):
+    def test_kinds_keep_the_order_saved_files_rely_on(self):
+        # The enum is stored as numbers: only ever add to the end of this list.
+        ids = [kind.id for kind in kinds.all_kinds()]
+        self.assertEqual(
+            ids,
+            [
+                "LINE",
+                "HALF",
+                "THIRDS",
+                "PARTS",
+                "CIRCLE",
+                "SPHERE",
+                "CROSS",
+                "CUBE",
+                "TILT",
+            ],
+        )
+
+    def test_every_kind_has_what_the_sidebar_needs(self):
+        for kind in kinds.all_kinds():
+            with self.subTest(kind=kind.id):
+                self.assertIn(f"kind.{kind.id}", pictograms.ICONS)
+                self.assertTrue(kind.label and kind.description)
+                self.assertIs(kinds.get(kind.id), kind)
+                self.assertIn(kind, kind.siblings())
+                for key in kind.handle_help:
+                    self.assertIn(key, handles.GRIP_OF)
+
+    def test_kinds_are_found_from_their_guide(self):
+        self.assertIs(kinds.of(SimpleNamespace(kind="THIRDS")), kinds.get("THIRDS"))
+
+    def test_flat_kinds_and_volumes_are_apart(self):
+        rows = {
+            dimension: [[kind.id for kind in row] for row in kinds.rows(dimension)]
+            for dimension in Dimension
+        }
+        # A family of several kinds is a row; the kinds alone in theirs share one.
+        self.assertEqual(
+            rows,
+            {
+                Dimension.FLAT: [["LINE", "HALF", "THIRDS", "PARTS"], ["CIRCLE", "CROSS", "TILT"]],
+                Dimension.VOLUME: [["SPHERE", "CUBE"]],
+            },
+        )
+        for dimension, group in kinds.by_dimension():
+            self.assertTrue(all(kind.dimension is dimension for kind in group))
+            self.assertEqual(
+                sorted(kind.id for row in kinds.rows(dimension) for kind in row),
+                sorted(kind.id for kind in group),
+            )
+
+    def test_only_kinds_stored_alike_can_be_turned_into_each_other(self):
+        for kind in kinds.all_kinds():
+            with self.subTest(kind=kind.id):
+                family = [other for other in kinds.all_kinds() if other.family == kind.family]
+                self.assertEqual(kind.siblings(), family)
+        self.assertEqual(len(kinds.get("HALF").siblings()), 4)
+        for alone in ("CIRCLE", "CROSS", "TILT", "SPHERE", "CUBE"):
+            self.assertEqual(kinds.get(alone).siblings(), [kinds.get(alone)])
+
+    def test_what_the_sidebar_offers_follows_the_kind(self):
+        def offers(kind):
+            return tuple(
+                name
+                for name in (
+                    "views",
+                    "direction",
+                    "bar",
+                    "parts",
+                    "rings",
+                    "angle",
+                    "inner",
+                    "median",
+                    "sides",
+                )
+                if getattr(kind, f"uses_{name}")
+            )
+
+        lines = ("views", "direction", "bar")
+        expected = {
+            "LINE": ("views", "direction"),
+            "HALF": lines,
+            "THIRDS": lines,
+            "PARTS": (*lines, "parts"),
+            "CIRCLE": ("views", "rings", "inner"),
+            "CROSS": ("views",),
+            "TILT": ("views", "angle"),
+            "SPHERE": ("median", "sides"),
+            "CUBE": ("median",),
+        }
+        self.assertEqual({kind.id: offers(kind) for kind in kinds.all_kinds()}, expected)
+
+    def test_the_centers_of_volumes_and_crosses_can_be_moved_along_an_axis(self):
+        # A volume has no plane of its own; the other 2D guides are moved in theirs.
+        for kind in kinds.all_kinds():
+            with self.subTest(kind=kind.id):
+                held = kind.dimension is Dimension.VOLUME or kind.id in ("CROSS", "TILT")
+                wanted = {"CENTER"} if held else set()
+                self.assertEqual(set(kind.axis_handles), wanted)
+                self.assertLessEqual(set(kind.axis_handles), set(kind.handle_help))
+
+    def test_only_the_grip_of_a_tilted_line_goes_by_steps(self):
+        for kind in kinds.all_kinds():
+            with self.subTest(kind=kind.id):
+                wanted = {"TILT": "5°"} if kind.id == "TILT" else {}
+                self.assertEqual(kind.snapped_handles, wanted)
+                self.assertLessEqual(set(kind.snapped_handles), set(kind.handle_help))
+
+    def test_default_names(self):
+        self.assertEqual(kinds.get("THIRDS").default_name("Horizontal"), "Horizontal Thirds")
+        self.assertEqual(kinds.get("CIRCLE").default_name("Horizontal"), "Circle")
+        self.assertEqual(kinds.get("SPHERE").default_name("Vertical"), "Sphere")
+        self.assertEqual(kinds.get("CUBE").default_name("Vertical"), "Cube")
+        self.assertEqual(kinds.get("TILT").default_name("Vertical"), "Tilted Line")
+
+    def test_handle_keys_are_listed_once_with_their_help(self):
+        keys = kinds.handle_keys()
+        self.assertEqual(
+            keys,
+            (
+                "START",
+                "END",
+                "MIN",
+                "MAX",
+                "BAR",
+                "CENTER",
+                "RADIUS",
+                "WIDTH",
+                "DEPTH",
+                "HEIGHT",
+                "SIZE",
+                "TOP",
+                "TILT",
+            ),
+        )
+        for key in keys:
+            self.assertTrue(kinds.describe_handle(key))
+
+
+class StressedLinesTest(unittest.TestCase):
+    def test_a_drawing_is_split_into_the_lines_a_handle_changes_and_the_others(self):
+        point = (0.0, 0.0, 0.0)
+        drawing = base.Drawing(
+            (base.Segment(point, point, tag="a"), base.Segment(point, point, tag="b")),
+            (base.Curve((point,), True, "a"), base.Curve((point,), True, "")),
+        )
+        linked, others = drawing.stressed(frozenset({"a"}))
+        self.assertEqual([line.tag for line in linked.segments + linked.curves], ["a", "a"])
+        self.assertEqual([line.tag for line in others.segments + others.curves], ["b", ""])
+        linked, others = drawing.stressed(frozenset({base.ALL}))
+        self.assertEqual((len(linked.segments), len(linked.curves)), (2, 2))
+        self.assertEqual((others.segments, others.curves), ((), ()))
+
+    def test_a_handle_changes_every_line_unless_its_kind_says_otherwise(self):
+        for kind in kinds.all_kinds():
+            with self.subTest(kind=kind.id):
+                self.assertLessEqual(set(kind.handle_lines), set(kind.handle_help))
+                for key in kind.handle_help:
+                    wanted = kind.handle_lines.get(key, {base.ALL})
+                    self.assertEqual(kind.lines_of(key), wanted)
+                    self.assertTrue(kind.lines_of(key))
+
+
+class NewKindTest(unittest.TestCase):
+    """A kind is added by writing a class and registering it: nothing else needs to know."""
+
+    def test_a_new_kind_joins_the_registry_with_its_dimension(self):
+        class Pyramid(kinds.VolumeKind):
+            id = "PYRAMID"
+            label = "Pyramid"
+            description = "A pyramid"
+            family = "pyramid"
+            handle_help = {"CENTER": "Move"}
+
+            def frame(self, guide, guides, box): ...
+            def follow(self, guide, before, after): ...
+            def drawing(self, guide, sight):
+                return kinds.Drawing()
+
+            def label_fields(self, guide):
+                return ()
+
+            def label_titles(self, guide):
+                return ()
+
+            def handles(self, guide, sight):
+                return {}
+
+            def recenter(self, guide, box): ...
+            def snapshot(self, guide): ...
+            def restore(self, guide, saved): ...
+            def drag_plane(self, guide, sight, anchor): ...
+            def drag(self, guide, sight, handle, saved, moved): ...
+
+        kinds.register(Pyramid)
+        self.addCleanup(base._REGISTRY.pop, "PYRAMID")
+        self.assertIs(kinds.get("PYRAMID").dimension, Dimension.VOLUME)
+        self.assertEqual(kinds.by_dimension()[1][1][-1].id, "PYRAMID")
+        self.assertIsNotNone(
+            kinds.get("PYRAMID").sight(SimpleNamespace(visible=True), (0, 1, 0), None)
+        )
+        with self.assertRaises(ValueError):
+            kinds.register(Pyramid)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -9,8 +9,10 @@ import bpy
 import gpu
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 
-from . import geometry, handles, paint, screen, view
-from .properties import redraw_views
+from .. import kinds
+from ..core import screen, view
+from ..properties import redraw_views
+from . import handles, paint
 
 # Sizes are in pixels, before the interface scale.
 SHADOW_PIXELS = 1  # around lines, to hold on light and dark backgrounds
@@ -19,6 +21,11 @@ TEXT_PADDING = (5.0, 3.0)
 BACKGROUND_RADIUS = 4.0
 LABEL_GAP = 16.0  # clear of the handle in the middle of a bar
 FRACTION_SCALE = 0.88
+# A handle hovered or dragged stresses the lines it changes: a white core in a halo of the color of
+# the guide, which the other lines of the guide give way to while it is dragged.
+STRESS_HALO = 3  # pixels around the lines
+STRESS_HALO_ALPHA = 0.5
+DRAG_FADE = 0.4  # what is left of the opacity of the other lines
 FONT = 0
 TEXT_SHADOW_BLUR = 5
 
@@ -40,13 +47,14 @@ def _follow_side(context):
 
 
 def _guides_in_view(context):
-    """Each guide shown here, in drawing order: (guide, view it is drawn as, lines)."""
+    """Each guide shown here, in drawing order: (guide, what it draws)."""
     drawn = []
     # The first guide of the list is drawn last, over the others.
     for guide in reversed(context.scene.proportion_guide.guides):
-        side = view.of_region(guide, context.region_data)
-        if side:
-            drawn.append((guide, side, geometry.guide_lines(guide, side)))
+        kind = kinds.of(guide)
+        sight = kinds.sight_of_region(guide, context.region_data)
+        if sight:
+            drawn.append((guide, kind.drawing(guide, sight)))
     return drawn
 
 
@@ -55,25 +63,30 @@ def _line_width(guide, scale):
     return max(1, round(guide.line_width * scale))
 
 
-def _segments(guide, lines, side, project, width):
-    """The segments of a guide on screen: its lines, then its bar."""
-    index = geometry.bar_end(guide)
-    # Half a width more where a line meets the bar: both then stop on the same pixel.
+def _strokes(drawing, project, width):
+    """The strokes of a drawing on screen: (straight segments, pieces of curves)."""
+    # Half a width more where a segment meets the one it joins: both then stop on the same pixel.
     join = width / 2
-    segments = []
-    for line in lines:
-        ends = [project(line.start), project(line.end)]
+    segments, pieces = [], []
+    for segment in drawing.segments:
+        ends = [project(segment.start), project(segment.end)]
         if None in ends:  # behind the viewer in perspective
             continue
-        if index is not None:
-            ends = screen.extend(*ends, **{("before", "after")[index]: join})
+        if segment.before or segment.after:
+            ends = screen.extend(
+                *ends, before=join if segment.before else 0.0, after=join if segment.after else 0.0
+            )
         segments.append(tuple(ends))
-    bar = geometry.bar_segment(guide, side)
-    if bar:
-        ends = [project(point) for point in bar]
-        if None not in ends:
-            segments.append(screen.extend(*ends, before=join, after=join))
-    return segments
+    for curve in drawing.curves:
+        points = [project(point) for point in curve.points]
+        if curve.closed:
+            points.append(points[0])
+        pieces += [
+            (start, end)
+            for start, end in zip(points, points[1:], strict=False)
+            if start is not None and end is not None
+        ]
+    return segments, pieces
 
 
 def _paint_line(segment, width, grow, color):
@@ -84,15 +97,47 @@ def _paint_line(segment, width, grow, color):
         paint.strokes([screen.extend(*segment, grow, grow)], width + 2 * grow, color)
 
 
-def _draw_guide_lines(segments, guide, width, scale):
+def _colored_parts(drawing, guide, kind):
+    """A drawing in the parts that have a color of their own, by tag, then what is left in the color
+    of the guide: (drawing, color)."""
+    parts = []
+    for tag, field in kind.accent_colors.items():
+        accent, drawing = drawing.stressed(frozenset({tag}))
+        parts.append((accent, tuple(getattr(guide, field))))
+    return [*parts, (drawing, tuple(guide.color))]
+
+
+def _draw_guide_lines(strokes, guide, color, width, scale, fade=1.0):
+    segments, pieces = strokes
     grow = max(1, round(SHADOW_PIXELS * scale))
-    shadow = (0.0, 0.0, 0.0, SHADOW_ALPHA * guide.opacity)
-    color = (*guide.color, guide.opacity)
+    shadow = (0.0, 0.0, 0.0, SHADOW_ALPHA * guide.opacity * fade)
+    color = (*color, guide.opacity * fade)
     # Every shadow first, so that none of them cuts across a line of the same guide.
     for segment in segments:
         _paint_line(segment, width, grow, shadow)
+    if pieces:
+        paint.strokes(pieces, width + 2 * grow, shadow)
     for segment in segments:
         _paint_line(segment, width, 0, color)
+    if pieces:
+        paint.strokes(pieces, width, color)
+
+
+def _draw_stressed_lines(strokes, guide, color, width, scale):
+    """The lines a handle changes: a halo of their color around a white core."""
+    segments, pieces = strokes
+    halo = max(1, round(STRESS_HALO * scale))
+    core = width + max(1, round(scale))
+    halo_color = (*color, STRESS_HALO_ALPHA * guide.opacity)
+    white = (1.0, 1.0, 1.0, guide.opacity)
+    for segment in segments:
+        _paint_line(segment, core, halo, halo_color)
+    if pieces:
+        paint.strokes(pieces, core + 2 * halo, halo_color)
+    for segment in segments:
+        _paint_line(segment, core, 0, white)
+    if pieces:
+        paint.strokes(pieces, core, white)
 
 
 def _label_corner(anchor, other, width, height, gap):
@@ -104,26 +149,17 @@ def _label_corner(anchor, other, width, height, gap):
     return anchor[0] - width / 2, y
 
 
-def _texts(guide, lines, side, project):
+def _texts(drawing, project):
     """What is written for a guide: (text, is a name, point to write past, point opposite)."""
-    index = geometry.bar_end(guide)
-    for line in lines:
-        if not line.name:
-            continue
-        ends = [project(line.start), project(line.end)]
+    for text in drawing.texts:
+        ends = [project(text.anchor), project(text.other)]
         if None in ends:
             continue
-        if index is None:
-            # Without a bar: past the right end of a line, or above the top one.
+        if text.by_screen:
+            # Past the right end of a line, or above the top one.
             horizontal = abs(ends[1][0] - ends[0][0]) >= abs(ends[1][1] - ends[0][1])
             ends.sort(key=lambda point: point[0 if horizontal else 1], reverse=True)
-        elif index:
-            ends.reverse()
-        yield line.name, True, *ends
-    for text, on_bar, across in geometry.fractions(guide, side):
-        ends = [project(on_bar), project(across)]
-        if None not in ends:
-            yield text, False, *ends
+        yield text.text, text.is_name, *ends
 
 
 def _draw_text(settings, guide, text, is_name, anchor, other, scale):
@@ -167,12 +203,24 @@ def _draw():
         return None if position is None else (position.x, position.y)
 
     # All the lines before all the texts: no line crosses a name.
-    for guide, side, lines in drawn:
+    active = context.scene.proportion_guide.active_guide
+    handle, dragging = handles.stressed_handle(context)
+    for guide, drawing in drawn:
         width = _line_width(guide, scale)
-        segments = _segments(guide, lines, side, project, width)
-        _draw_guide_lines(segments, guide, width, scale)
-    for guide, side, lines in drawn:
-        for text in _texts(guide, lines, side, project):
+        kind = kinds.of(guide)
+        stressed = None
+        if handle is not None and guide.as_pointer() == active.as_pointer():
+            stressed = kind.lines_of(handle)
+        fade = DRAG_FADE if dragging else 1.0
+        for part, color in _colored_parts(drawing, guide, kind):
+            if stressed is None:
+                _draw_guide_lines(_strokes(part, project, width), guide, color, width, scale)
+                continue
+            linked, others = part.stressed(stressed)
+            _draw_guide_lines(_strokes(others, project, width), guide, color, width, scale, fade)
+            _draw_stressed_lines(_strokes(linked, project, width), guide, color, width, scale)
+    for guide, drawing in drawn:
+        for text in _texts(drawing, project):
             _draw_text(context.scene.proportion_guide, guide, *text, scale)
     handles.paint_handles(context)
 

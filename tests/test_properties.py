@@ -9,7 +9,8 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import proportion_guide  # noqa: E402
-from proportion_guide import geometry, properties  # noqa: E402
+from proportion_guide import operators, properties  # noqa: E402
+from proportion_guide.core import geometry  # noqa: E402
 
 ops = bpy.ops.proportion_guide
 
@@ -220,6 +221,176 @@ class GuideTest(unittest.TestCase):
         # Made from above, it also shows there rather than nowhere in sight.
         ops.guide_add(kind="HALF", view="TOP")
         self.assertEqual(shown(self.settings.active_guide), (True,) * 6)
+
+    def test_a_circle_is_placed_around_the_active_object(self):
+        self.add_cube()
+        ops.guide_add(kind="CIRCLE")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.name, guide.kind, guide.rings), ("Circle", "CIRCLE", 1))
+        self.assert_vector(guide.center, (1.0, 0.0, 2.0))
+        self.assertAlmostEqual(guide.radius, 3.0 * 1.1, places=5)
+        self.assertEqual(guide.target, bpy.context.active_object)
+        # As the other flat guides: shown in views, persisting in free ones.
+        self.assertTrue(guide.free_view)
+        self.assertTrue(guide.show_front and guide.show_right and not guide.show_top)
+
+    def test_a_sphere_is_a_volume_without_views(self):
+        self.add_cube()
+        ops.guide_add(kind="SPHERE")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.name, guide.kind), ("Sphere", "SPHERE"))
+        self.assert_vector(guide.center, (1.0, 0.0, 2.0))
+        self.assert_vector(guide.half_size, (3.3, 3.3, 3.3))  # round, whatever the box
+        self.assertFalse(guide.free_view)
+        ops.guide_add(kind="SPHERE")
+        self.assertEqual(self.names(), ["Sphere.001", "Sphere"])
+
+    def test_the_sides_of_a_sphere_start_in_a_color_unlike_that_of_the_guide(self):
+        for _ in range(len(operators.PALETTE)):
+            ops.guide_add(kind="SPHERE")
+            guide = self.settings.active_guide
+            self.assertNotEqual(tuple(guide.side_color), tuple(guide.color))
+            gap = sum((a - b) ** 2 for a, b in zip(guide.side_color, guide.color, strict=True))
+            self.assertGreater(gap, 0.3)
+
+    def test_choosing_the_sphere_shape_makes_a_stretched_sphere_round(self):
+        ops.guide_add(kind="SPHERE")
+        guide = self.settings.active_guide
+        self.assertEqual(guide.shape, "SPHERE")  # a sphere to begin with
+        guide.shape = "ELLIPSOID"
+        guide.half_size = [2.0, 4.0, 6.0]
+        self.assert_vector(guide.half_size, (2.0, 4.0, 6.0))  # stretching it is left to the user
+        guide.shape = "SPHERE"
+        self.assert_vector(guide.half_size, (4.0, 4.0, 4.0))
+
+    def test_round_guides_have_no_direction_nor_bar_and_keep_to_their_family(self):
+        ops.guide_add(kind="CIRCLE")
+        self.assertFalse(ops.guide_direction.poll())
+        self.assertFalse(ops.guide_bar.poll())
+        self.assertEqual({"CANCELLED"}, ops.guide_kind(kind="THIRDS"))
+        self.assertEqual({"CANCELLED"}, ops.guide_kind(kind="SPHERE"))
+        self.assertEqual(self.settings.active_guide.kind, "CIRCLE")
+        ops.guide_add(kind="HALF")
+        self.assertTrue(ops.guide_direction.poll())
+        self.assertEqual({"CANCELLED"}, ops.guide_kind(kind="CIRCLE"))
+        self.assertEqual({"FINISHED"}, ops.guide_kind(kind="THIRDS"))
+
+    def test_a_circle_has_between_one_and_six_rings(self):
+        ops.guide_add(kind="CIRCLE")
+        guide = self.settings.active_guide
+        guide.rings = 40
+        self.assertEqual(guide.rings, 6)
+        guide.rings = 0
+        self.assertEqual(guide.rings, 1)
+
+    def test_a_sphere_is_cut_by_its_medians(self):
+        ops.guide_add(kind="SPHERE")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.name, guide.median, guide.parts), ("Sphere", "NONE", 4))
+        for median in ("HALF", "THIRDS", "CUSTOM", "NONE"):
+            guide.median = median
+            self.assertEqual(guide.median, median)
+        guide.parts = 40
+        self.assertEqual(guide.parts, 6)
+        self.assertEqual({"CANCELLED"}, ops.guide_kind(kind="CIRCLE"))
+
+    def test_the_sides_of_a_sphere_can_be_cut_off_at_a_chosen_distance(self):
+        ops.guide_add(kind="SPHERE")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.sides, guide.side_cut), ("NONE", 0.75))
+        guide.sides = "LOOMIS"
+        self.assertEqual(guide.sides, "LOOMIS")
+        guide.side_cut = 2.0
+        self.assertAlmostEqual(guide.side_cut, 0.95, places=5)
+        guide.side_cut = 0.0
+        self.assertAlmostEqual(guide.side_cut, 0.2, places=5)
+
+    def test_a_circle_has_its_lines_inside_chosen_by_a_setting(self):
+        ops.guide_add(kind="CIRCLE")
+        guide = self.settings.active_guide
+        self.assertEqual(guide.inner, "NONE")
+        for inner in ("HALF", "THIRDS", "CROSS", "NONE"):
+            guide.inner = inner
+            self.assertEqual(guide.inner, inner)
+        self.assertEqual({"CANCELLED"}, ops.guide_kind(kind="CROSS"))
+
+    def test_a_cube_is_a_volume_sized_by_its_three_dimensions(self):
+        self.add_cube()
+        ops.guide_add(kind="CUBE")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.name, guide.kind, guide.median), ("Cube", "CUBE", "NONE"))
+        self.assert_vector(guide.center, (1.0, 0.0, 2.0))
+        self.assert_vector(guide.half_size, (2.2, 3.3, 2.2))
+        self.assertFalse(guide.free_view)
+        self.assertFalse(ops.guide_direction.poll() or ops.guide_bar.poll())
+        self.assertEqual({"CANCELLED"}, ops.guide_kind(kind="SPHERE"))
+        guide.half_size = [0.0, 0.0, 0.0]
+        self.assertTrue(all(size > 0 for size in guide.half_size))
+
+    def test_a_tilted_line_is_a_flat_guide_with_an_angle(self):
+        self.add_cube()
+        ops.guide_add(kind="TILT")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.name, guide.kind, guide.angle), ("Tilted Line", "TILT", 0.0))
+        self.assert_vector(guide.center, (1.0, 0.0, 2.0))
+        self.assertTrue(guide.free_view and guide.show_front)
+        self.assertFalse(ops.guide_direction.poll() or ops.guide_bar.poll())
+        self.assertEqual({"CANCELLED"}, ops.guide_kind(kind="CROSS"))
+        guide.angle = 10.0
+        self.assertAlmostEqual(guide.angle, 3.14159, places=5)  # at most half a turn
+
+    def test_a_cross_is_a_flat_guide_with_two_arms(self):
+        self.add_cube()
+        ops.guide_add(kind="CROSS")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.name, guide.kind), ("Cross", "CROSS"))
+        self.assertAlmostEqual(guide.radius, guide.radius_up)
+        self.assert_vector(guide.center, (1.0, 0.0, 2.0))
+        self.assertTrue(guide.free_view and guide.show_front)
+        self.assertFalse(ops.guide_direction.poll() or ops.guide_bar.poll())
+
+    def test_every_guide_can_be_centered_on_its_model(self):
+        self.add_cube()
+        for kind in ("LINE", "THIRDS", "CIRCLE", "CROSS", "TILT", "SPHERE", "CUBE"):
+            ops.guide_add(kind=kind)
+        for guide in self.settings.guides:
+            if guide.kind in ("LINE", "THIRDS"):
+                guide.start += 1.5
+                guide.end += 1.5
+            else:
+                guide.center = [9.0, 9.0, 9.0]
+        for index, guide in enumerate(self.settings.guides):
+            self.settings.active_guide_index = index
+            ops.guide_center()
+            with self.subTest(kind=guide.kind):
+                if guide.kind == "LINE":
+                    self.assertAlmostEqual(guide.start, 2.0, places=5)
+                elif guide.kind == "THIRDS":
+                    self.assertAlmostEqual((guide.start + guide.end) / 2, 2.0, places=5)
+                    self.assertAlmostEqual(guide.end - guide.start, 4.0, places=5)
+                else:
+                    self.assert_vector(guide.center, (1.0, 0.0, 2.0))
+
+    def test_centering_follows_the_model_the_guide_was_placed_around(self):
+        self.add_cube()
+        ops.guide_add(kind="SPHERE")
+        guide = self.settings.active_guide
+        bpy.ops.object.delete()  # the model is gone, its box stays
+        guide.center = [5.0, 5.0, 5.0]
+        ops.guide_center()
+        self.assert_vector(guide.center, (1.0, 0.0, 2.0))
+
+    def test_a_round_guide_follows_its_object(self):
+        self.add_cube()
+        cube = bpy.context.active_object
+        ops.guide_add(kind="SPHERE")
+        guide = self.settings.active_guide
+        cube.location.z += 10.0
+        bpy.context.view_layer.update()
+        self.assert_vector(guide.center, (1.0, 0.0, 12.0))
+        cube.scale = (2.0, 2.0, 2.0)  # twice as large along every axis
+        bpy.context.view_layer.update()
+        self.assert_vector(guide.half_size, (3.3 * 2.0,) * 3)
 
     def test_type_is_chosen_with_its_button(self):
         ops.guide_add(kind="HALF")

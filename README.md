@@ -2,11 +2,10 @@
 
 [![CI](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml/badge.svg)](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml)
 
-A Blender extension that draws highly readable proportion guides over the 3D view, for sculpting a
-head.
+A Blender extension that draws sculpt guides over the 3D view, for sculpting a head.
 
-A guide is a single line, or a division into equal parts between two bounds. Guides stack like
-layers, each with its own color, and are adjusted with the mouse right on the model. They show in
+A guide is a line, a division into equal parts between two bounds, a circle, a cross, a tilted line, a sphere (which stretches into an ellipsoid), or a cube.
+Guides stack like layers, each with its own color, and are adjusted with the mouse right on the model. They show in
 the views facing the head, and can persist while you turn around it, without adding anything to the
 scene.
 
@@ -20,7 +19,7 @@ Sculpt Guides has been submitted to Blender Extensions, where it is
 [awaiting review](https://extensions.blender.org/approval-queue/proportion-guide/#about). Until it
 is approved, install it from GitHub:
 
-1. Download `proportion_guide-X.Y.Z.zip` from the
+1. Download `sculpt-guides-X.Y.Z.zip` from the
    [latest release](https://github.com/JordanAtDown/proportion-guide/releases/latest).
 2. In Blender, open *Edit › Preferences › Get Extensions*.
 3. In the *⌄* menu at the top right, choose *Install from Disk* and select the zip.

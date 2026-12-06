@@ -4,11 +4,13 @@
 import bpy
 from bpy.props import BoolProperty, EnumProperty
 
-from . import geometry, placement
+from . import kinds, placement
+from .core import geometry
+from .core.view import direction, side
+from .kinds import lines
 from .properties import (
     AXES,
     BARS,
-    KIND_LABELS,
     KINDS,
     ORIENTATIONS,
     default_name,
@@ -17,7 +19,6 @@ from .properties import (
     rename_after_settings,
     unique_name,
 )
-from .view import direction, side
 
 PALETTE = (
     (0.97, 0.44, 0.44),  # red
@@ -27,6 +28,15 @@ PALETTE = (
     (0.98, 0.57, 0.24),  # orange
     (0.98, 0.80, 0.08),  # yellow
 )
+
+
+def _contrasting(color):
+    """The color of the palette furthest from `color`, for lines that must stand out of it."""
+
+    def gap(other):
+        return sum((a - b) ** 2 for a, b in zip(color, other, strict=True))
+
+    return max(PALETTE, key=gap)
 
 
 def _active_object_box(context):
@@ -92,7 +102,7 @@ class PROPORTIONGUIDE_OT_guide_add(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, properties):
-        label = KIND_LABELS[properties.kind]
+        label = kinds.get(properties.kind).label
         return f"Add a {label} guide in front of the active object, or at the 3D cursor without one"
 
     def execute(self, context):
@@ -100,6 +110,7 @@ class PROPORTIONGUIDE_OT_guide_add(bpy.types.Operator):
         box = _active_object_box(context)
         target = context.active_object if box else None
         seen = _seen_view(context, self.view)
+        kind = kinds.get(self.kind)
         name = unique_name(default_name(self.axis, self.kind), settings.guides)
         color = PALETTE[len(settings.guides) % len(PALETTE)]
 
@@ -112,21 +123,33 @@ class PROPORTIONGUIDE_OT_guide_add(bpy.types.Operator):
         guide.kind = self.kind
         guide.name = name
         guide.color = color
-        guide.bar = _usual_bar(self.axis)
+        guide.side_color = _contrasting(color)
+        if kind.uses_bar:
+            guide.bar = _usual_bar(self.axis)
         # Set here and not as the default, which guides of older files would take.
-        guide.free_view = True
+        guide.free_view = kind.uses_views
         guide.locked = False  # to be placed right away
         # Written even when the default: what is not is taken for an older file's guide.
         guide.text_size = settings.text_size
         guide.target = target
         box = box or geometry.default_box(context.scene.cursor.location)
-        _show_usual_views(guide, seen)
+        if kind.uses_views:
+            _show_usual_views(guide, seen)
         placement.frame(guide, settings.guides, box)
         redraw_views()
         return {"FINISHED"}
 
 
-class PROPORTIONGUIDE_OT_guide_direction(_ActiveGuideOperator, bpy.types.Operator):
+class _LinesOperator(_ActiveGuideOperator):
+    """For the guides made of lines, which run one way or the other and can have a bar."""
+
+    @classmethod
+    def poll(cls, context):
+        guide = context.scene.proportion_guide.active_guide
+        return guide is not None and kinds.of(guide).uses_direction
+
+
+class PROPORTIONGUIDE_OT_guide_direction(_LinesOperator, bpy.types.Operator):
     """Make the lines of the active guide horizontal or vertical"""
 
     bl_idname = "proportion_guide.guide_direction"
@@ -177,7 +200,8 @@ class PROPORTIONGUIDE_OT_guide_kind(_ActiveGuideOperator, bpy.types.Operator):
 
     def execute(self, context):
         guide = context.scene.proportion_guide.active_guide
-        if guide.kind == self.kind:
+        # Only into a kind that stores its guides the same way.
+        if guide.kind == self.kind or kinds.get(self.kind) not in kinds.of(guide).siblings():
             return {"CANCELLED"}
         guide.kind = self.kind
         redraw_views()
@@ -221,7 +245,7 @@ class PROPORTIONGUIDE_OT_guide_move(_ActiveGuideOperator, bpy.types.Operator):
         return {"FINISHED"}
 
 
-class PROPORTIONGUIDE_OT_guide_bar(_ActiveGuideOperator, bpy.types.Operator):
+class PROPORTIONGUIDE_OT_guide_bar(_LinesOperator, bpy.types.Operator):
     """Choose the side of the bar joining the lines of the active guide"""
 
     bl_idname = "proportion_guide.guide_bar"
@@ -237,7 +261,21 @@ class PROPORTIONGUIDE_OT_guide_bar(_ActiveGuideOperator, bpy.types.Operator):
 
     def execute(self, context):
         guide = context.scene.proportion_guide.active_guide
-        geometry.set_bar(guide, self.side, _guide_box(guide, context))
+        lines.set_bar(guide, self.side, _guide_box(guide, context))
+        redraw_views()
+        return {"FINISHED"}
+
+
+class PROPORTIONGUIDE_OT_guide_center(_ActiveGuideOperator, bpy.types.Operator):
+    """Center the guide on its model, keeping its size"""
+
+    bl_idname = "proportion_guide.guide_center"
+    bl_label = "Center Guide"
+
+    def execute(self, context):
+        guide = context.scene.proportion_guide.active_guide
+        box = _guide_box(guide, context) or geometry.default_box(context.scene.cursor.location)
+        kinds.of(guide).recenter(guide, box)
         redraw_views()
         return {"FINISHED"}
 
@@ -264,6 +302,7 @@ CLASSES = (
     PROPORTIONGUIDE_OT_guide_remove,
     PROPORTIONGUIDE_OT_guide_move,
     PROPORTIONGUIDE_OT_guide_bar,
+    PROPORTIONGUIDE_OT_guide_center,
     PROPORTIONGUIDE_OT_set_all_visible,
 )
 

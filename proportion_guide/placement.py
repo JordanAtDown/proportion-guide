@@ -5,7 +5,8 @@ import bpy
 from bpy.app.handlers import persistent
 from mathutils import Vector
 
-from . import geometry
+from . import kinds
+from .core import geometry
 
 # Objects without a surface or bones: there is nothing to place a guide around.
 _SHAPELESS = {"EMPTY", "CAMERA", "LIGHT", "LIGHT_PROBE", "SPEAKER"}
@@ -34,7 +35,7 @@ def object_matrix(obj, depsgraph):
 
 
 def frame(guide, guides, box):
-    """Set the bounds and line length of a guide to frame a world-space box."""
+    """Place a guide around a world-space box, as its kind does."""
     # The target is remembered first: writing the guide dirties the depsgraph, and its next
     # evaluation would have `follow_targets` move the guide again from the previous target's box.
     if guide.target:
@@ -42,17 +43,8 @@ def frame(guide, guides, box):
         seen = object_box(guide.target, depsgraph)
         if seen:
             _remember(guide, object_matrix(guide.target, depsgraph), seen)
-    # Older guides are lower in the list: each bar goes a step past theirs, not to hide them.
-    position = next(i for i, other in enumerate(guides) if other.as_pointer() == guide.as_pointer())
-    neighbors = sum(
-        other.axis == guide.axis and other.bar == guide.bar and other.kind != "LINE"
-        for other in list(guides)[position + 1 :]
-    )
     guide.box_min, guide.box_max = box
-    guide.start, guide.end, low, high = geometry.fit(guide.kind, guide.axis, *box)
-    if guide.kind != "LINE" and guide.bar != "NONE":
-        low, high = geometry.stagger(guide.axis, low, high, guide.bar, neighbors)
-    guide.extent_min, guide.extent_max = low, high
+    kinds.of(guide).frame(guide, guides, box)
 
 
 def _remember(guide, matrix, box):
@@ -81,7 +73,7 @@ def follow_targets(scene, depsgraph):
             continue
         if moved and seen[0] != seen[1]:  # never seen yet: nothing to measure from
             # Applying a transform changes the matrix but not the box: nothing then moves.
-            geometry.follow(guide, seen, box)
+            kinds.of(guide).follow(guide, seen, box)
         _remember(guide, matrix, box)
 
 

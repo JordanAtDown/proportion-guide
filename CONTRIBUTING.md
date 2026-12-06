@@ -56,6 +56,7 @@ Sous WSL, un `blender.exe` Windows convient : les chemins sont convertis automat
 | Dossier              | Contenu                                 |
 | -------------------- | --------------------------------------- |
 | `proportion_guide/`  | Code de l'extension, seul contenu du zip |
+| `docs/`              | Architecture et types de guides         |
 | `tests/`             | Tests                                   |
 | `tools/`             | Build, contrôle du paquet et release    |
 | `marketplace/`       | Texte et images de la fiche Blender     |
@@ -66,7 +67,10 @@ Sous WSL, un `blender.exe` Windows convient : les chemins sont convertis automat
 - Dans `proportion_guide/`, utiliser des imports relatifs : Blender charge l'extension installée
   sous un autre nom de paquet.
 - README, journal des changements, code, commentaires et interface Blender en anglais ; ce guide
-  en français.
+  et `docs/` en français.
+- Le code est rangé en `core/` et `kinds/` (sans `bpy`, testés sans fenêtre) et `ui/` : voir
+  [docs/architecture.md](docs/architecture.md). Pour ajouter un type de guide, suivre
+  [docs/guide-kinds.md](docs/guide-kinds.md).
 
 ## Noter les changements
 
@@ -118,7 +122,7 @@ La fiche se crée sur le site, avec un compte Blender ID :
 
 1. envoyer sur <https://extensions.blender.org/> le zip de la dernière release GitHub ;
 2. compléter la fiche avec le contenu de [`marketplace/`](marketplace/) : la description, l'icône,
-   l'image de mise en avant et les captures ;
+   l'image de mise en avant, les captures et la vidéo ;
 3. soumettre et attendre la validation des modérateurs.
 
 Relire avant cela les [conditions d'utilisation](https://extensions.blender.org/terms-of-service/).

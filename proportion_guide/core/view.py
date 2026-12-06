@@ -2,10 +2,21 @@
 """Which view of a guide a 3D view stands for. Plain Python: no Blender dependency."""
 
 import math
+from typing import NamedTuple
 
 from . import geometry
 
 ALIGNED_DEGREES = 1.0  # within this angle, a view looks straight along an axis
+
+
+class Sight(NamedTuple):
+    """What a 3D view sees of a guide: the view it is drawn as, and where it is looked from."""
+
+    # The view of a flat guide, "FRONT" to "BOTTOM"; None for a volume, seen alike from everywhere.
+    side: str | None
+    # From the scene to the viewer, and the position of the viewer, None in an orthographic view.
+    direction: tuple
+    eye: tuple | None
 
 
 def deviation(direction, view):
@@ -44,12 +55,14 @@ def of_guide(guide, direction, perspective=False):
     return facing(direction, views, tolerance)
 
 
-def of_region(guide, region_3d):
-    """The view a guide is drawn as in a `RegionView3D`, None if it is not shown there."""
-    return of_guide(guide, direction(region_3d), region_3d.is_perspective)
-
-
 def direction(region_3d):
     """The direction from the scene to the viewer of a `RegionView3D`."""
     # The third row of the view matrix. Unlike `view_rotation`, it also holds through a camera.
     return tuple(region_3d.view_matrix[2][:3])
+
+
+def eye(region_3d):
+    """Where the viewer of a `RegionView3D` stands, None if the view is orthographic."""
+    if not region_3d.is_perspective:
+        return None
+    return tuple(region_3d.view_matrix.inverted().translation)

@@ -6,7 +6,7 @@ import bpy  # noqa: F401  (must be loaded before the extension)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from proportion_guide import screen  # noqa: E402
+from proportion_guide.core import screen  # noqa: E402
 
 
 class StrokeTest(unittest.TestCase):

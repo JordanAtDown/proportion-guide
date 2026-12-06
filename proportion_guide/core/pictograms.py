@@ -19,6 +19,84 @@ def _transposed(shapes):
     return [([(y, x) for x, y in corners], grey) for corners, grey in shapes]
 
 
+def _ellipse(center, radius, squash, steps=40):
+    """The corners of an ellipse: a circle of `radius` squashed by `squash` along x and y."""
+    return [
+        (
+            center[0] + radius * squash[0] * math.cos(2 * math.pi * step / steps),
+            center[1] + radius * squash[1] * math.sin(2 * math.pi * step / steps),
+        )
+        for step in range(steps)
+    ]
+
+
+def _ring(center, radius, thickness, grey, squash=(1.0, 1.0)):
+    """A ring, or an ellipse ring: one polygon, whose two edges are joined by a slit."""
+    outer = _ellipse(center, radius, squash)
+    inner = _ellipse(center, radius - thickness, squash)
+    # Round the outer edge and back to its start, then in and round the inner one the other way.
+    return (outer + outer[:1] + inner[:1] + inner[::-1], grey)
+
+
+def _disc(center, radius, grey):
+    return (_ellipse(center, radius, (1.0, 1.0)), grey)
+
+
+def _sphere(*cuts):
+    return [_disc((8, 8), 6.6, DIM), _ring((8, 8), 7.2, 1.5, LIGHT), *cuts]
+
+
+def _bar(center, length, thickness, angle, grey):
+    """A bar of a given length and thickness, turned by `angle` radians about its center."""
+    cos, sin = math.cos(angle), math.sin(angle)
+    return (
+        [
+            (center[0] + x * cos - y * sin, center[1] + x * sin + y * cos)
+            for x, y in (
+                (-length / 2, -thickness / 2),
+                (length / 2, -thickness / 2),
+                (length / 2, thickness / 2),
+                (-length / 2, thickness / 2),
+            )
+        ],
+        grey,
+    )
+
+
+def _dotted_square(low, high, thickness, dash, count, grey):
+    """The outline of a square made of `count` dashes a side, one at each corner."""
+    gap = ((high - low) - count * dash) / (count - 1)
+    sides = []
+    for index in range(count):
+        begin = low + index * (dash + gap)
+        end = begin + dash
+        sides.append(_box(begin, low, end, low + thickness, grey))
+        sides.append(_box(begin, high - thickness, end, high, grey))
+        sides.append(_box(low, begin, low + thickness, end, grey))
+        sides.append(_box(high - thickness, begin, high, end, grey))
+    return sides
+
+
+def _cube():
+    """A white square, a cube seen from the front, with two grey medians across it."""
+    low, high, edge = 1.0, 15.0, 1.8
+    frame = [
+        _box(low, low, high, low + edge, LIGHT),
+        _box(low, high - edge, high, high, LIGHT),
+        _box(low, low + edge, low + edge, high - edge, LIGHT),
+        _box(high - edge, low + edge, high, high - edge, LIGHT),
+    ]
+    medians = [
+        _box(low + edge, middle - 0.9, high - edge, middle + 0.9, DIM)
+        for middle in (low + (high - low) / 3, low + (high - low) * 2 / 3)
+    ]
+    return [*medians, *frame]
+
+
+def _circle(*lines):
+    return [_ring((8, 8), 7, 1.5, LIGHT), *lines]
+
+
 # The kinds of guides, as blocks: the more of them, the more parts.
 _KINDS = {
     "LINE": [_box(2, 2, 14, 7, DIM), _box(2, 9, 14, 14, DIM), _box(1, 7, 15, 9, LIGHT)],
@@ -26,6 +104,19 @@ _KINDS = {
     "THIRDS": [_box(2, 11, 14, 15, LIGHT), _box(2, 6, 14, 10, DIM), _box(2, 1, 14, 5, LIGHT)],
     "PARTS": [_box(2, 11, 14, 15, DIM), _box(2, 1, 14, 5, DIM)]
     + [_box(left, 7, left + 2, 9, LIGHT) for left in (3, 7, 11)],
+    # The round guides: a circle, cut by lines, around a model; a sphere.
+    "CIRCLE": _circle(_ring((8, 8), 3.6, 1.2, DIM)),
+    # Two lines of different lengths and greys, the short light one over the long grey one, standing
+    # in a dotted square: the lines are drawn inside a volume, as on a cube.
+    "CROSS": [
+        *_dotted_square(1.0, 15.0, 1.2, 2.0, 4, DIM),
+        _box(7.0, 3.0, 9.0, 13.0, DIM),
+        _box(4.0, 7.0, 12.0, 9.0, LIGHT),
+    ],
+    # A line over a flat one: how far it is turned.
+    "TILT": [_box(1.5, 7.0, 14.5, 9.0, DIM), _bar((8, 8), 15.0, 2.2, math.radians(30), LIGHT)],
+    "SPHERE": _sphere(_ring((8, 8), 6.2, 1.1, LIGHT, (0.4, 1.0))),
+    "CUBE": _cube(),
 }
 
 

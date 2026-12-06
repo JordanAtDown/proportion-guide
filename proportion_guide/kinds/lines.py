@@ -1,58 +1,37 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Where the lines of a guide are. Plain Python: no Blender dependency.
+"""The guides made of lines: where they are, and how they are moved. Plain Python: no Blender
+dependency.
 
 A guide cuts the span between two bounds into equal parts, and draws a line at each cut and at both
-bounds. A bar can join those lines at one of their ends. A guide of kind "LINE" is a single line, at
-its start.
+bounds. A bar can join those lines at one of their ends. A guide of the kind "LINE" is a single
+line, at its start.
 
 The lines of a guide are horizontal or vertical in every view, and divide what the view shows:
 horizontal ones the height, or the depth seen from above; vertical ones the width, or the depth seen
 from the side. Bounds and line ends are stored along the height or the width, and take the same
 place through the depth of the model.
 
-Lines lie in a plane facing the view: through the middle of their reach, or, for a guide persisting
-in free views, in front of the face of the model that the view looks at.
-
 The two ends of the lines, "MIN" and "MAX", are the left and right ones on screen, or the bottom and
 top ones, in every view: from the other side, lines are mirrored about the model. Their reach is
 stored as seen from the front, the right and above.
 """
 
-import math
 from typing import NamedTuple
 
-# World axis along which the lines of a guide are stacked.
-AXIS_INDEX = {"HEIGHT": 2, "WIDTH": 0, "DEPTH": 1}
-# World axis a view looks along, and the side of that axis the viewer stands on.
-NORMAL_INDEX = {"FRONT": 1, "BACK": 1, "RIGHT": 0, "LEFT": 0, "TOP": 2, "BOTTOM": 2}
-VIEWER_SIDE = {"FRONT": -1, "BACK": 1, "RIGHT": 1, "LEFT": -1, "TOP": 1, "BOTTOM": -1}
-# The world axis going up the screen in each view.
-UP_INDEX = {"FRONT": 2, "BACK": 2, "RIGHT": 2, "LEFT": 2, "TOP": 1, "BOTTOM": 1}
-# Whether the world axis going right, or up, the screen of a view does so towards its positive end.
-RIGHT_SENSE = {"FRONT": 1, "BACK": -1, "RIGHT": 1, "LEFT": -1, "TOP": 1, "BOTTOM": 1}
-UP_SENSE = {"FRONT": 1, "BACK": 1, "RIGHT": 1, "LEFT": 1, "TOP": 1, "BOTTOM": -1}
-OPPOSITE_VIEW = {
-    "FRONT": "BACK",
-    "BACK": "FRONT",
-    "RIGHT": "LEFT",
-    "LEFT": "RIGHT",
-    "TOP": "BOTTOM",
-    "BOTTOM": "TOP",
-}
-# The axis of a guide: "HEIGHT" for horizontal lines, "WIDTH" for vertical ones. "DEPTH" guides,
-# made by older versions, only divide the depth.
-ORIENTATION_AXIS = {"HORIZONTAL": "HEIGHT", "VERTICAL": "WIDTH"}
-# The views from which a guide divides the depth instead.
-DEPTH_VIEWS = {"HEIGHT": ("TOP", "BOTTOM"), "WIDTH": ("RIGHT", "LEFT")}
-# The world axis the lines of a guide are stored as running along.
-HOME_CROSS = {"HEIGHT": 0, "WIDTH": 2}
-# The views that can see a guide of each axis, and those a new guide is shown in.
-ALL_VIEWS = ("FRONT", "BACK", "RIGHT", "LEFT", "TOP", "BOTTOM")
-VIEWS = {"HEIGHT": ALL_VIEWS, "WIDTH": ALL_VIEWS, "DEPTH": ("RIGHT", "LEFT", "TOP", "BOTTOM")}
-DEFAULT_VIEWS = ("FRONT", "BACK", "RIGHT", "LEFT")
+from ..core import geometry
+from ..core.geometry import (
+    AXIS_INDEX,
+    HOME_CROSS,
+    MARGIN,
+    NORMAL_INDEX,
+    cross_index,
+    mirrored,
+    shown,
+    thick,
+    view_axis,
+)
+from .base import Drawing, FlatKind, Segment, Text, get, of, register
 
-# How many parts the kinds with a fixed count have; "PARTS" takes the count of the guide.
-FIXED_PARTS = {"LINE": 0, "HALF": 2, "THIRDS": 3}
 MIN_PARTS, MAX_PARTS = 2, 6
 # The guide fields naming the lines between the bounds, from the start to the end.
 INNER_LABEL_FIELDS = (
@@ -63,18 +42,13 @@ INNER_LABEL_FIELDS = (
     "label_fifth",
 )
 
-# Draggable points: both bounds, both ends of the lines, and the bar joining them.
-HANDLES = ("START", "END", "MIN", "MAX", "BAR")
 # The end of the lines a bar sits on, by index in a segment.
 BAR_ENDS = {"MIN": 0, "MAX": 1}
 OPPOSITE = {"MIN": "MAX", "MAX": "MIN"}
 BAR_STEP = 0.25  # between the bars of successive guides, as a fraction of the object's size
 
-DEFAULT_SIZE = (0.75, 0.9, 1.0)  # along X, Y and Z, without an object to fit
-MARGIN = 0.1  # how far lines reach past the object, as a fraction of its size
-
-_FLAT = 1e-6
-_GRAZING = 0.15  # a ray closer to a plane than this sine, about 9 degrees, only grazes it
+# What the bounds of each axis are called.
+BOUND_NAMES = {"HEIGHT": ("Bottom", "Top"), "WIDTH": ("Left", "Right"), "DEPTH": ("Front", "Back")}
 
 
 class Line(NamedTuple):
@@ -86,7 +60,7 @@ class Line(NamedTuple):
 
 def part_count(guide):
     """How many equal parts a guide is cut into, none for a single line."""
-    return FIXED_PARTS.get(guide.kind, guide.parts)
+    return of(guide).part_count(guide)
 
 
 def label_fields(parts):
@@ -96,6 +70,12 @@ def label_fields(parts):
     return ("label_start", *INNER_LABEL_FIELDS[: parts - 1], "label_end")
 
 
+def inner_line_names(parts):
+    if parts == 2:
+        return ("Middle",)
+    return tuple(f"{index}/{parts}" for index in range(1, parts))
+
+
 def positions(parts, start, end):
     """Where the lines of a guide are along its axis, from the start to the end."""
     if not parts:
@@ -103,56 +83,16 @@ def positions(parts, start, end):
     return [start + (end - start) * index / parts for index in range(parts + 1)]
 
 
-def shown(guide, view):
-    return guide.visible and view in VIEWS[guide.axis] and getattr(guide, f"show_{view.lower()}")
-
-
-def cross_index(axis, view):
-    """World axis the lines run along, as seen in a view."""
-    return 3 - AXIS_INDEX[axis] - NORMAL_INDEX[view]
+def _model_box(guide):
+    return geometry.model_box(guide, (guide.extent_min, guide.extent_max))
 
 
 def plane(guide, view):
     """Where the lines of a guide are along the axis a view looks along."""
-    index = NORMAL_INDEX[view]
     if not guide.free_view:
+        index = NORMAL_INDEX[view]
         return (guide.extent_min[index] + guide.extent_max[index]) / 2
-    low, high = _model_box(guide)
-    side = VIEWER_SIDE[view]
-    face = high[index] if side > 0 else low[index]
-    # The distance is counted towards the viewer.
-    return face + side * guide.free_distance
-
-
-def on_plane(origin, direction, index, value, forward_only=False):
-    """Where a ray meets the plane at `value` along a world axis.
-
-    None if it does not, or at so flat an angle that a small move of the mouse would go far.
-    """
-    if abs(direction[index]) <= _GRAZING * math.hypot(*direction):
-        return None
-    distance = (value - origin[index]) / direction[index]
-    if forward_only and distance < 0:
-        return None
-    return tuple(o + d * distance for o, d in zip(origin, direction, strict=True))
-
-
-def view_axis(axis, view):
-    """What a guide of an axis divides in a view."""
-    return "DEPTH" if view in DEPTH_VIEWS.get(axis, ()) else axis
-
-
-def orientation_in(axis, view):
-    """The way the lines of a guide run in a view: "HORIZONTAL" or "VERTICAL"."""
-    if axis == "DEPTH":
-        return "HORIZONTAL" if view in ("TOP", "BOTTOM") else "VERTICAL"
-    return "HORIZONTAL" if axis == "HEIGHT" else "VERTICAL"
-
-
-def mirrored(axis, view):
-    """Whether the ends of the lines dividing an axis are the other way round than as stored."""
-    sense = UP_SENSE if cross_index(axis, view) == UP_INDEX[view] else RIGHT_SENSE
-    return sense[view] < 0
+    return geometry.free_plane(guide, view, (guide.extent_min, guide.extent_max))
 
 
 def _axes(guide, view):
@@ -162,26 +102,9 @@ def _axes(guide, view):
     return (AXIS_INDEX[guide.axis], AXIS_INDEX[seen]), (HOME_CROSS.get(guide.axis, across), across)
 
 
-def _model_box(guide):
-    low, high = guide.box_min, guide.box_max
-    if tuple(low) == tuple(high):  # a guide not fitted since the model's box is kept
-        return guide.extent_min, guide.extent_max
-    return low, high
-
-
-def _thick(low, high):
-    """A box with a default size along the dimensions where it is flat."""
-    low, high = list(low), list(high)
-    for i in range(3):
-        if high[i] - low[i] <= _FLAT:
-            low[i] -= DEFAULT_SIZE[i] / 2
-            high[i] += DEFAULT_SIZE[i] / 2
-    return low, high
-
-
 def _scale(guide, source, target):
     """How much longer the model is along the axis `target` than along `source`."""
-    low, high = _thick(*_model_box(guide))
+    low, high = thick(*_model_box(guide))
     return (high[target] - low[target]) / (high[source] - low[source])
 
 
@@ -189,7 +112,7 @@ def _carried(guide, value, source, target):
     """The coordinate along `target` as far through the model as `value` along `source`."""
     if source == target:
         return value
-    low, _high = _thick(*_model_box(guide))
+    low, _high = thick(*_model_box(guide))
     return low[target] + (value - low[source]) * _scale(guide, source, target)
 
 
@@ -241,7 +164,7 @@ def guide_lines(guide, view):
 
 def bar_end(guide):
     """Index of the line end the bar sits on, or None for a guide without a bar."""
-    if guide.kind == "LINE":
+    if not part_count(guide):
         return None
     return BAR_ENDS.get(guide.bar)
 
@@ -274,21 +197,12 @@ def fractions(guide, view):
     return texts
 
 
-def default_box(center):
-    """The box guides are fitted to without an object: standing on `center`."""
-    width, depth, height = DEFAULT_SIZE
-    return (
-        (center[0] - width / 2, center[1] - depth / 2, center[2]),
-        (center[0] + width / 2, center[1] + depth / 2, center[2] + height),
-    )
-
-
 def fit(kind, axis, box_min, box_max):
     """Start, end and reach of a guide framing a world-space box."""
-    low, high = _thick(box_min, box_max)
+    low, high = thick(box_min, box_max)
     along = AXIS_INDEX[axis]
     start, end = low[along], high[along]
-    if kind == "LINE":
+    if get(kind).fixed_parts == 0:
         start = (start + end) / 2
     margins = [(high[i] - low[i]) * MARGIN for i in range(3)]
     return (
@@ -299,28 +213,13 @@ def fit(kind, axis, box_min, box_max):
     )
 
 
-def same_values(first, second):
-    """Whether two lists of numbers only differ by the precision they are stored with."""
-    return all(abs(a - b) <= 1e-5 * max(1.0, abs(a)) for a, b in zip(first, second, strict=True))
-
-
-def same_box(first, second):
-    return all(same_values(corner, other) for corner, other in zip(first, second, strict=True))
-
-
 def follow(guide, before, after):
     """Move and resize a guide as the box of its object went from `before` to `after`.
 
     The guide keeps its place relative to the box. Along a dimension where the box is or becomes
     flat, it is only moved: there is no proportion to keep, and its size would be lost.
     """
-    (old_low, old_high), (new_low, new_high) = before, after
-
-    def moved(i, value):
-        before, after = old_high[i] - old_low[i], new_high[i] - new_low[i]
-        scale = after / before if before > _FLAT and after > _FLAT else 1.0
-        return (new_low[i] + new_high[i]) / 2 + (value - (old_low[i] + old_high[i]) / 2) * scale
-
+    moved, _scales = geometry.rescale(before, after)
     along = AXIS_INDEX[guide.axis]
     guide.start, guide.end = moved(along, guide.start), moved(along, guide.end)
     guide.extent_min = [moved(i, value) for i, value in enumerate(guide.extent_min)]
@@ -373,7 +272,7 @@ def handles(guide, view):
     start, end = bounds(guide, view)
     low, high = segment(guide, view, start)
     points = {"START": _middle(low, high), "MIN": low, "MAX": high}
-    if guide.kind != "LINE":
+    if part_count(guide):
         points["END"] = _middle(*segment(guide, view, end))
     bar = bar_segment(guide, view)
     if bar:
@@ -427,3 +326,154 @@ def _move_reach(guide, side, across, distance):
 
 def _middle(first, second):
     return tuple((a + b) / 2 for a, b in zip(first, second, strict=True))
+
+
+class LineKind(FlatKind):
+    """Lines: a single one, or the lines dividing the span between two bounds into equal parts."""
+
+    family = "lines"
+    uses_direction = True
+    names_title = "Line Names"
+    recenter_anchor = "START"
+    handle_help = {
+        "START": "Drag to move this bound: the lines in between follow",
+        "END": "Drag to move this bound: the lines in between follow",
+        "MIN": "Drag to change the length of the lines",
+        "MAX": "Drag to change the length of the lines",
+        "BAR": "Drag along the bar to move the whole guide, across it to move the bar",
+    }
+    # The bar is only changed by its own handle: the others change the lines.
+    handle_lines = {key: frozenset({"line"}) for key in ("START", "END", "MIN", "MAX")}
+    # How many parts the guide has: fixed, or None for the count chosen by the user.
+    fixed_parts = None
+
+    @property
+    def uses_bar(self):
+        return self.fixed_parts != 0
+
+    @property
+    def uses_parts(self):
+        return self.fixed_parts is None
+
+    def part_count(self, guide):
+        return guide.parts if self.fixed_parts is None else self.fixed_parts
+
+    def default_name(self, axis_label):
+        return f"{axis_label} {self.label}"
+
+    def has_fractions(self, guide):
+        return self.uses_bar and guide.bar != "NONE"
+
+    def frame(self, guide, guides, box):
+        # Older guides are lower in the list: each bar goes a step past theirs, not to hide them.
+        position = next(
+            i for i, other in enumerate(guides) if other.as_pointer() == guide.as_pointer()
+        )
+        neighbors = sum(
+            of(other).uses_bar and other.axis == guide.axis and other.bar == guide.bar
+            for other in list(guides)[position + 1 :]
+        )
+        guide.start, guide.end, low, high = fit(guide.kind, guide.axis, *box)
+        if self.uses_bar and guide.bar != "NONE":
+            low, high = stagger(guide.axis, low, high, guide.bar, neighbors)
+        guide.extent_min, guide.extent_max = low, high
+
+    def follow(self, guide, before, after):
+        follow(guide, before, after)
+
+    def recenter(self, guide, box):
+        low, high = thick(*box)
+        along = AXIS_INDEX[guide.axis]
+        middle = (low[along] + high[along]) / 2
+        current = (guide.start + guide.end) / 2 if part_count(guide) else guide.start
+        guide.start += middle - current
+        guide.end += middle - current
+
+    def drawing(self, guide, sight):
+        view = sight.side
+        index = bar_end(guide)
+        segments, texts = [], []
+        for line in guide_lines(guide, view):
+            # Half a width more where a line meets the bar: both then stop on the same pixel.
+            segments.append(Segment(line.start, line.end, index == 0, index == 1, "line"))
+            if not line.name:
+                continue
+            if index is None:
+                # Without a bar: past the right end of a line, or above the top one.
+                texts.append(Text(line.name, True, line.start, line.end, by_screen=True))
+            else:
+                ends = (line.start, line.end)
+                texts.append(Text(line.name, True, ends[index], ends[1 - index]))
+        bar = bar_segment(guide, view)
+        if bar:
+            segments.append(Segment(*bar, before=True, after=True, tag="bar"))
+        texts.extend(
+            Text(text, False, on_bar, across) for text, on_bar, across in fractions(guide, view)
+        )
+        return Drawing(tuple(segments), (), tuple(texts))
+
+    def label_fields(self, guide):
+        return label_fields(part_count(guide))
+
+    def label_titles(self, guide):
+        parts = part_count(guide)
+        if not parts:
+            return ("Line",)
+        start_name, end_name = BOUND_NAMES[guide.axis]
+        return (start_name, *inner_line_names(parts), end_name)
+
+    def handles(self, guide, sight):
+        return handles(guide, sight.side)
+
+    def snapshot(self, guide):
+        return snapshot(guide)
+
+    def restore(self, guide, saved):
+        restore(guide, saved)
+
+    def drag_plane(self, guide, sight, anchor):
+        index = NORMAL_INDEX[sight.side]
+        normal = [0.0, 0.0, 0.0]
+        normal[index] = 1.0
+        return anchor, tuple(normal)
+
+    def drag(self, guide, sight, handle, saved, moved):
+        drag(guide, sight.side, handle, saved, moved)
+
+    def main_segment(self, guide, sight):
+        start, _end = bounds(guide, sight.side)
+        return segment(guide, sight.side, start)
+
+    def bar_segment(self, guide, sight):
+        return bar_segment(guide, sight.side)
+
+
+@register
+class SingleLine(LineKind):
+    id = "LINE"
+    label = "Line"
+    description = "A single line"
+    fixed_parts = 0
+
+
+@register
+class Half(LineKind):
+    id = "HALF"
+    label = "Half"
+    description = "Two bounds and the line in the middle"
+    fixed_parts = 2
+
+
+@register
+class Thirds(LineKind):
+    id = "THIRDS"
+    label = "Thirds"
+    description = "Two bounds and the two lines cutting them into three equal parts"
+    fixed_parts = 3
+
+
+@register
+class Custom(LineKind):
+    id = "PARTS"
+    label = "Custom"
+    description = "Two bounds and lines cutting them into a chosen number of equal parts"

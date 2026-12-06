@@ -10,8 +10,10 @@ from bpy_extras.view3d_utils import (
 )
 from mathutils import Matrix, Vector
 
-from . import geometry, paint, screen, view
-from .properties import redraw_views
+from .. import kinds
+from ..core import geometry, screen
+from ..properties import redraw_views
+from . import paint
 
 # Sizes are in pixels, before the interface scale. A grip is described for a line running across
 # the screen: (width, height, corner radius). It is turned for a line running up.
@@ -20,8 +22,11 @@ GRIPS = {
     "end": (24.0, 18.0, 7.0),
     "bar": (26.0, 26.0, 13.0),
     "flip": (16.0, 16.0, 5.0),
+    "recenter": (18.0, 18.0, 6.0),
+    "size": (22.0, 22.0, 11.0),
 }
 FLIP_OFFSET = 28.0  # from the grip in the middle of the bar, along the bar
+RECENTER_OFFSET = 30.0  # from the grip it sits beside
 HANDLE_FACE = (0.10, 0.10, 0.11, 1.0)
 # Switching sides is a secondary action: until hovered, its grip is dimmer and thinner than those
 # adjusting the guide.
@@ -37,17 +42,26 @@ GRIP_OF = {
     "MAX": "end",
     "BAR": "bar",
     "FLIP": "flip",  # clicked rather than dragged
+    "CENTER": "bar",
+    "RADIUS": "end",
+    "TOP": "end",
+    "TILT": "end",
+    "WIDTH": "end",
+    "DEPTH": "end",
+    "HEIGHT": "end",
+    "SIZE": "size",
+    "RECENTER": "recenter",  # clicked rather than dragged
 }
-DESCRIPTIONS = {
-    "START": "Drag to move this bound: the lines in between follow",
-    "END": "Drag to move this bound: the lines in between follow",
-    "MIN": "Drag to change the length of the lines",
-    "MAX": "Drag to change the length of the lines",
-    "BAR": "Drag along the bar to move the whole guide, across it to move the bar",
-}
+
+# The keys that make a drag fine, free of the steps of a handle that has them.
+SHIFT_KEYS = {"LEFT_SHIFT", "RIGHT_SHIFT"}
+# The keys that hold a move to an axis of the world, while dragging.
+AXIS_KEYS = {"X": 0, "Y": 1, "Z": 2}
 
 # The handle under the mouse in each region, as reported by the gizmos while drawing.
 _hovered = {}
+# The handle being dragged in each region, which stays the one the view stresses until it is let go.
+_dragged = {}
 
 
 def _grip_size(grip, upright, hovered, scale):
@@ -59,9 +73,9 @@ def _grip_size(grip, upright, hovered, scale):
     return width * growth, height * growth, radius * growth
 
 
-def _view_of(context, guide):
-    """The view the guide is drawn as in the current region, None if it is not shown there."""
-    return view.of_region(guide, context.region_data)
+def _sight_of(context, guide):
+    """What the current region sees of the guide, None if it is not shown there."""
+    return kinds.sight_of_region(guide, context.region_data)
 
 
 def _active_handles(context):
@@ -70,8 +84,9 @@ def _active_handles(context):
     region, region_3d = context.region, context.region_data
     if guide is None or guide.locked:
         return {}
-    side = _view_of(context, guide)
-    points = geometry.handles(guide, side) if side else {}
+    kind = kinds.of(guide)
+    sight = _sight_of(context, guide)
+    points = kind.handles(guide, sight) if sight else {}
     if not points:
         return {}
 
@@ -79,13 +94,27 @@ def _active_handles(context):
         position = location_3d_to_region_2d(region, region_3d, point)
         return None if position is None else (position.x, position.y)
 
-    start, _end = geometry.bounds(guide, side)
-    ends = [project(point) for point in geometry.segment(guide, side, start)]
+    main = kind.main_segment(guide, sight)
+    ends = [project(point) for point in main] if main else [None]
     upright = None not in ends and abs(ends[1][1] - ends[0][1]) > abs(ends[1][0] - ends[0][0])
     projected = ((key, project(point)) for key, point in points.items())
-    grips = {key: (position, upright) for key, position in projected if position is not None}
-    if "BAR" in grips:
-        bar = [project(point) for point in geometry.bar_segment(guide, side)]
+    vertical = kind.vertical_grips(guide, sight)
+    grips = {
+        key: (position, upright or key in vertical)
+        for key, position in projected
+        if position is not None
+    }
+    scale = context.preferences.system.ui_scale
+    if kind.recenter_anchor in grips:
+        # Beside the grip, along the guide where it runs, else below it.
+        anchor = grips[kind.recenter_anchor][0]
+        if None not in ends:
+            grips["RECENTER"] = screen.beside(anchor, *ends, RECENTER_OFFSET * scale), upright
+        else:
+            grips["RECENTER"] = (anchor[0], anchor[1] - RECENTER_OFFSET * scale), False
+    bar = kind.bar_segment(guide, sight) if "BAR" in grips else None
+    if bar:
+        bar = [project(point) for point in bar]
         if None not in bar:
             offset = FLIP_OFFSET * context.preferences.system.ui_scale
             grips["FLIP"] = screen.beside(grips["BAR"][0], *bar, offset), upright
@@ -106,10 +135,22 @@ def paint_handles(context):
         _paint_grip(GRIP_OF[key], center, upright, key == hovered, tuple(guide.color), scale)
 
 
+def stressed_handle(context):
+    """The handle of the active guide the view stresses, and whether it is being dragged: the one
+    dragged, else the one under the mouse; only those that change the guide, not its buttons."""
+    guide = context.scene.proportion_guide.active_guide
+    if guide is None:
+        return None, False
+    region = context.region.as_pointer()
+    dragging = region in _dragged
+    key = _dragged[region] if dragging else _hovered.get(region)
+    return (key if key in kinds.of(guide).handle_help else None), dragging
+
+
 def _paint_grip(grip, center, upright, hovered, color, scale):
     width, height, radius = _grip_size(grip, upright, hovered, scale)
     tint = (*color, 1.0)
-    quiet = grip == "flip"
+    quiet = grip in ("flip", "recenter")
     line = (*color, FLIP_ALPHA) if quiet else tint
     # Under the mouse, the colors swap.
     fill, edge, sign = (tint, WHITE, HANDLE_FACE) if hovered else (HANDLE_FACE, line, line)
@@ -133,6 +174,17 @@ def _sign(grip, center, upright, growth):
         return (axis[0] * way, axis[1] * way)
 
     segments = []
+    if grip == "size":  # two arrows on the diagonal, the way a whole volume grows
+        for way in (1, -1):
+            tip = at(5.0 * way, 5.0 * way)
+            segments.append((at(1.5 * way, 1.5 * way), tip))
+            segments += screen.chevron(tip, toward((0.7071, 0.7071), way), 3.0 * growth)
+        return segments
+    if grip == "recenter":  # a sight: four ticks around a gap
+        for way in (1, -1):
+            segments.append((at(2.0 * way), at(5.0 * way)))
+            segments.append((at(0.0, 2.0 * way), at(0.0, 5.0 * way)))
+        return segments
     if grip == "flip":  # two opposite arrows: swap sides
         for way in (1, -1):
             tip = at(3.8 * way, 2.4 * way)
@@ -161,55 +213,122 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
     bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     handle: EnumProperty(
-        name="Handle", items=tuple((key, key.title(), "") for key in geometry.HANDLES)
+        name="Handle", items=tuple((key, key.title(), "") for key in kinds.handle_keys())
     )
 
     @classmethod
     def description(cls, context, properties):
-        return f"{DESCRIPTIONS[properties.handle]}. Right click or Esc cancels"
+        return f"{kinds.describe_handle(properties.handle)}. Right click or Esc cancels"
 
     def invoke(self, context, event):
         guide = context.scene.proportion_guide.active_guide
         if guide is None or context.region_data is None:
             return {"CANCELLED"}
-        self._view = _view_of(context, guide)
-        points = geometry.handles(guide, self._view) if self._view else {}
+        self._kind = kinds.of(guide)
+        self._sight = _sight_of(context, guide)
+        points = self._kind.handles(guide, self._sight) if self._sight else {}
         if self.handle not in points:
             return {"CANCELLED"}
         self._anchor = Vector(points[self.handle])
-        self._saved = geometry.snapshot(guide)
+        self._plane = self._kind.drag_plane(guide, self._sight, self._anchor)
+        self._saved = self._kind.snapshot(guide)
+        self._started = self._ray(context, event)
         self._grabbed = self._under_mouse(context, event)
         if self._grabbed is None:
             return {"CANCELLED"}
+        self._axis = None  # the axis of the world the drag is held to, if any
+        self._announce(context, event)
+        _dragged[context.region.as_pointer()] = self.handle
         context.window_manager.modal_handler_add(self)
         return {"RUNNING_MODAL"}
 
     def modal(self, context, event):
         guide = context.scene.proportion_guide.active_guide
         if event.type == "MOUSEMOVE":
-            under = self._under_mouse(context, event)
-            if under is not None:
-                geometry.drag(guide, self._view, self.handle, self._saved, under - self._grabbed)
-                redraw_views()
+            self._move(context, event, guide)
+        elif event.type in AXIS_KEYS and event.value == "PRESS" and self._can_hold_to_axis():
+            # As Blender does: the key of an axis holds the move to it, and the same key frees it.
+            self._axis = None if self._axis == AXIS_KEYS[event.type] else AXIS_KEYS[event.type]
+            self._announce(context, event)
+            self._move(context, event, guide)
+        elif event.type in SHIFT_KEYS and self.handle in self._kind.snapped_handles:
+            # Pressed or released: the handle goes to its steps or off them, where the mouse is.
+            self._announce(context, event)
+            self._move(context, event, guide)
         elif event.type == "LEFTMOUSE" and event.value == "RELEASE":
+            self._announce(context, event, done=True)
+            _dragged.pop(context.region.as_pointer(), None)
+            redraw_views()
             return {"FINISHED"}
         elif event.type in {"RIGHTMOUSE", "ESC"}:
-            geometry.restore(guide, self._saved)
+            self._kind.restore(guide, self._saved)
+            self._announce(context, event, done=True)
+            _dragged.pop(context.region.as_pointer(), None)
             redraw_views()
             return {"CANCELLED"}
         return {"RUNNING_MODAL"}
 
-    def _under_mouse(self, context, event):
-        """World position under the mouse in the plane of the lines, maybe seen askew."""
+    def _can_hold_to_axis(self):
+        return self.handle in self._kind.axis_handles
+
+    def _announce(self, context, event, done=False):
+        """Say in the header of the area how the handle is moved, while it is."""
+        if context.area is None:
+            return
+        step = self._kind.snapped_handles.get(self.handle)
+        if done:
+            context.area.header_text_set(None)
+        elif step:
+            if event.shift:
+                context.area.header_text_set(
+                    f"Fine, free of steps  |  release Shift: steps of {step}"
+                )
+            else:
+                context.area.header_text_set(f"Steps of {step}  |  Shift: fine")
+        elif not self._can_hold_to_axis():
+            context.area.header_text_set(None)
+        elif self._axis is None:
+            context.area.header_text_set("Move freely  |  X, Y, Z: hold to an axis")
+        else:
+            name = "XYZ"[self._axis]
+            context.area.header_text_set(f"Move along {name}  |  {name}: free, X, Y, Z: other axis")
+
+    def _move(self, context, event, guide):
+        moved = self._moved(context, event)
+        if moved is not None:
+            self._kind.drag(guide, self._sight, self.handle, self._saved, moved)
+            if self.handle in self._kind.snapped_handles and not event.shift:
+                self._kind.snap(guide, self.handle)
+            redraw_views()
+
+    def _moved(self, context, event):
+        """How far the mouse took the handle from where it was grabbed, as a world vector."""
+        if self._axis is None:
+            under = self._under_mouse(context, event)
+            return None if under is None else tuple(under - self._grabbed)
+        axis = tuple(1.0 if i == self._axis else 0.0 for i in range(3))
+        # Where the mouse comes closest to the line of the axis through the handle, from the start.
+        before = geometry.along_line(*self._started, self._anchor, axis)
+        now = geometry.along_line(*self._ray(context, event), self._anchor, axis)
+        if before is None or now is None:
+            return None
+        return tuple(a * (now - before) for a in axis)
+
+    def _ray(self, context, event):
+        """The line of sight through the mouse: (origin, direction)."""
         region, region_3d = context.region, context.region_data
         mouse = (event.mouse_region_x, event.mouse_region_y)
-        index = geometry.NORMAL_INDEX[self._view]
-        point = geometry.on_plane(
-            region_2d_to_origin_3d(region, region_3d, mouse),
-            region_2d_to_vector_3d(region, region_3d, mouse),
-            index,
-            self._anchor[index],
-            forward_only=region_3d.is_perspective,
+        return (
+            tuple(region_2d_to_origin_3d(region, region_3d, mouse)),
+            tuple(region_2d_to_vector_3d(region, region_3d, mouse)),
+        )
+
+    def _under_mouse(self, context, event):
+        """World position under the mouse in the plane of the handle, maybe seen askew."""
+        point = geometry.on_plane_through(
+            *self._ray(context, event),
+            *self._plane,
+            forward_only=context.region_data.is_perspective,
         )
         return None if point is None else Vector(point)
 
@@ -257,6 +376,8 @@ class PROPORTIONGUIDE_GGT_handles(bpy.types.GizmoGroup):
             gizmo = self.gizmos.new(PROPORTIONGUIDE_GT_handle.bl_idname)
             if key == "FLIP":
                 gizmo.target_set_operator("proportion_guide.guide_bar").side = "OTHER"
+            elif key == "RECENTER":
+                gizmo.target_set_operator("proportion_guide.guide_center")
             else:
                 gizmo.target_set_operator("proportion_guide.handle_drag").handle = key
             gizmo.key = key
@@ -289,3 +410,4 @@ def unregister():
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
     _hovered.clear()
+    _dragged.clear()

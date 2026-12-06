@@ -3,9 +3,21 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Sculpt Guides is a Blender extension (4.5 LTS and newer, developed on 5.3) that draws proportion
-guides over the 3D view, for sculpting a head. A guide is a single line, or a division into equal
-parts (half, thirds, or 2 to 6 parts) between two bounds; guides are independent layers. Do not add
-features beyond what has been specified: ask first.
+guides over the 3D view, for sculpting a head. A guide is of one kind: a single line, or a division
+into equal parts (half, thirds, or 2 to 6 parts) between two bounds, a circle (alone, or with lines
+across it), a cross, or a tilted line (these are 2D guides); or a sphere (which can be stretched into an ellipsoid) or a cube, cut or not into slices (these are volumes). Guides
+are independent layers. Do not add features beyond what has been specified: ask first.
+
+## Documentation
+
+`docs/` explains how the extension is built. Read the one matching your task before changing code:
+
+- `docs/architecture.md`: folders, direction of dependencies, the path of a guide from storage to screen.
+- `docs/guide-kinds.md`: the `GuideKind` abstraction (kinds, capabilities, `Drawing`/`Sight`, registry)
+  and the checklist to add a kind of guide.
+
+A change to the structure or to the contract of a base class updates these documents in the same
+commit. `.claude/rules/guide-kinds.md` repeats the essentials when you touch the files concerned.
 
 ## Commands
 
@@ -33,23 +45,20 @@ uv run --isolated --no-project --python 3.13 --with bpy==5.3.0 python -B -m unit
 
 ## Architecture
 
-All in `proportion_guide/`:
+All in `proportion_guide/` (details in `docs/architecture.md`):
 
-| Module          | Role                                                        |
-| --------------- | ----------------------------------------------------------- |
-| `properties.py` | The data, stored on the scene                               |
-| `geometry.py`   | Lines, handles and drags in world space (**no `bpy`**)      |
-| `screen.py`     | Shapes in region pixels (**no `bpy`**)                      |
-| `view.py`       | Which view of a guide a 3D view shows (**no `bpy`** import) |
-| `pictograms.py` | Icons of the sidebar buttons (**no `bpy`**)                 |
-| `draw.py`       | The one screen-space `SpaceView3D` draw handler             |
-| `handles.py`    | Grips to drag or click in the view                          |
-| `paint.py`      | GPU calls, with Blender's built-in shaders                  |
-| `placement.py`  | Fit guides around objects and make them follow              |
-| `operators.py`  | Add, delete, order and turn guides, set the bar side        |
-| `panel.py`      | The sidebar tab                                             |
+| Folder / module | Role                                                                          |
+| --------------- | ----------------------------------------------------------------------------- |
+| `core/`         | **No `bpy`.** Shared maths: `geometry` (views, planes), `view` (which view a 3D view shows), `screen` (pixel shapes), `pictograms` (button icons) |
+| `kinds/`        | **No `bpy`.** The kinds of guides: `base` (abstract classes, registry), `lines`, `rounds` (circle, shared round helpers), `spheres`, `sizes`, `crosses`, `cubes`, `tilts` |
+| `ui/`           | `draw` (the one `SpaceView3D` draw handler), `handles` (grips to drag or click), `paint` (GPU calls, built-in shaders), `panel` (the sidebar tab) |
+| `properties.py` | The data, stored on the scene                                                 |
+| `placement.py`  | Fit guides around objects and make them follow                                |
+| `operators.py`  | Add, delete, order and turn guides, set the bar side                          |
 
-- Keep `geometry.py`, `screen.py`, `view.py` and `pictograms.py` free of `bpy`, and put logic there so it is tested.
+- A guide is data; its kind (`kinds.of(guide)`) does the work. Never compare `guide.kind` to a string
+  outside `kinds/`: read a capability (`uses_bar`, `uses_views`…) or call a method of the kind.
+- Keep `core/` and `kinds/` free of `bpy`, and put logic there so it is tested.
 - Guides never add objects to the scene and are never selectable. Computed lines are never stored.
 - Gizmos only catch the mouse and report hovering; `draw.py` paints the grips after the lines,
   which would otherwise cross them. Custom shaders drawn from a gizmo came out washed out.
@@ -73,7 +82,7 @@ make build
 B=/path/to/blender                                # the BLENDER of local.mk
 export BLENDER_USER_RESOURCES=$(mktemp -d)        # temporary preferences
 export WSLENV=BLENDER_USER_RESOURCES/p            # only for a Windows blender.exe from WSL
-"$B" --command extension install-file --repo user_default --enable dist/proportion_guide-*.zip
+"$B" --command extension install-file --repo user_default --enable dist/sculpt-guides-*.zip
 "$B" --enable-event-simulate model.blend --python script.py
 ```
 
@@ -98,7 +107,7 @@ export WSLENV=BLENDER_USER_RESOURCES/p            # only for a Windows blender.e
 - `README.md` is a short summary for users of the extension: do not document every feature there.
   `CONTRIBUTING.md` is for developers.
 - `README.md`, `CHANGELOG.md`, code, comments and Blender UI strings are in English;
-  `CONTRIBUTING.md` is in French. Reply to the user in French.
+  `CONTRIBUTING.md` and `docs/` are in French. Reply to the user in French.
 
 ## Release pipeline
 

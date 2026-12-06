@@ -4,22 +4,15 @@
 import bpy
 import bpy.utils.previews
 
-from . import geometry, pictograms, view
-from .properties import KINDS, ORIENTATIONS
-
-BOUND_NAMES = {"HEIGHT": ("Bottom", "Top"), "WIDTH": ("Left", "Right"), "DEPTH": ("Front", "Back")}
+from .. import kinds
+from ..core import geometry, pictograms, view
+from ..properties import ORIENTATIONS
 
 ICON_PIXELS = 32
 ICON_SCALE = 2.0  # how much wider than high a button showing only its icon is
 
 # The icons of the buttons, drawn when registering.
 _icons = []
-
-
-def _inner_line_names(parts):
-    if parts == 2:
-        return ("Middle",)
-    return tuple(f"{index}/{parts}" for index in range(1, parts))
 
 
 def _titled(layout, title):
@@ -66,10 +59,15 @@ class PROPORTIONGUIDE_PT_guides(_SidebarPanel, bpy.types.Panel):
         layout = self.layout
         settings = context.scene.proportion_guide
 
-        row = _icon_row(layout)
-        for kind, _label, _description in KINDS:
-            icon = _icon(f"kind.{kind}")
-            row.operator("proportion_guide.guide_add", text="", icon_value=icon).kind = kind
+        # A titled block for each dimension of guides, with a row of buttons for each family.
+        for dimension in kinds.Dimension:
+            column = _titled(layout, dimension.value)
+            for family in kinds.rows(dimension):
+                row = _icon_row(column)
+                for kind in family:
+                    icon = _icon(f"kind.{kind.id}")
+                    add = row.operator("proportion_guide.guide_add", text="", icon_value=icon)
+                    add.kind = kind.id
 
         if not settings.guides:
             return
@@ -110,43 +108,73 @@ class PROPORTIONGUIDE_PT_guide(_ActiveGuidePanel, bpy.types.Panel):
         layout = self.layout
         guide = context.scene.proportion_guide.active_guide
 
-        column = _titled(layout, "Type")
-        row = _icon_row(column)
-        for kind, _label, _description in KINDS:
-            operator = row.operator(
-                "proportion_guide.guide_kind",
-                text="",
-                icon_value=_icon(f"kind.{kind}"),
-                depress=guide.kind == kind,
-            )
-            operator.kind = kind
-        if guide.kind == "PARTS":
-            # As wide as the icons above: the count reads as part of the Custom type.
-            below = column.row(align=True)
-            below.alignment = "LEFT"
-            field = below.row(align=True)
-            field.ui_units_x = ICON_SCALE * len(KINDS)
-            field.prop(guide, "parts")
+        kind = kinds.of(guide)
+        siblings = kind.siblings()
+        if len(siblings) > 1:
+            column = _titled(layout, "Type")
+            row = _icon_row(column)
+            for sibling in siblings:
+                operator = row.operator(
+                    "proportion_guide.guide_kind",
+                    text="",
+                    icon_value=_icon(f"kind.{sibling.id}"),
+                    depress=guide.kind == sibling.id,
+                )
+                operator.kind = sibling.id
+            if kind.has_parts_field(guide):
+                # As wide as the icons above: the count reads as part of the Custom type.
+                below = column.row(align=True)
+                below.alignment = "LEFT"
+                field = below.row(align=True)
+                field.ui_units_x = ICON_SCALE * len(siblings)
+                field.prop(guide, "parts")
 
-        row = _icon_row(_titled(layout, "Shown In"))
-        for side in geometry.VIEWS[guide.axis]:
-            icon = _icon(f"view.{side}")
-            row.prop(guide, f"show_{side.lower()}", text="", icon_value=icon, toggle=True)
+        if kind.uses_rings:
+            layout.prop(guide, "rings")
+
+        if kind.uses_angle:
+            layout.prop(guide, "angle")
+
+        if kind.uses_inner:
+            _titled(layout, "Inside").row(align=True).prop(guide, "inner", expand=True)
+
+        if kind.uses_shape:
+            _titled(layout, "Shape").row(align=True).prop(guide, "shape", expand=True)
+
+        if kind.uses_median:
+            column = _titled(layout, "Median")
+            column.row(align=True).prop(guide, "median", expand=True)
+            if kind.has_parts_field(guide):
+                column.prop(guide, "parts")
+
+        if kind.uses_sides:
+            column = _titled(layout, "Sides")
+            column.row(align=True).prop(guide, "sides", expand=True)
+            if kind.has_side_cut(guide):
+                column.prop(guide, "side_cut")
+                column.prop(guide, "side_color", text="Color")
+
+        if kind.uses_views:
+            row = _icon_row(_titled(layout, "Shown In"))
+            for side in geometry.VIEWS[guide.axis]:
+                icon = _icon(f"view.{side}")
+                row.prop(guide, f"show_{side.lower()}", text="", icon_value=icon, toggle=True)
 
         # Guides of the depth only, from older files, run one way or the other with the view.
         seen = view.side(view.direction(context.space_data.region_3d))
         lines = geometry.orientation_in(guide.axis, seen)
-        row = _icon_row(_titled(layout, "Direction"))
-        for orientation, _label, _description in ORIENTATIONS:
-            operator = row.operator(
-                "proportion_guide.guide_direction",
-                text="",
-                icon_value=_icon(f"direction.{orientation}"),
-                depress=lines == orientation,
-            )
-            operator.orientation = orientation
+        if kind.uses_direction:
+            row = _icon_row(_titled(layout, "Direction"))
+            for orientation, _label, _description in ORIENTATIONS:
+                operator = row.operator(
+                    "proportion_guide.guide_direction",
+                    text="",
+                    icon_value=_icon(f"direction.{orientation}"),
+                    depress=lines == orientation,
+                )
+                operator.orientation = orientation
 
-        if guide.kind != "LINE":
+        if kind.uses_bar:
             row = _icon_row(_titled(layout, "Bar"))
             for side in ("MIN", "MAX", "NONE"):
                 operator = row.operator(
@@ -157,11 +185,12 @@ class PROPORTIONGUIDE_PT_guide(_ActiveGuidePanel, bpy.types.Panel):
                 )
                 operator.side = side
 
-        column = _titled(layout, "View")
-        column.row(align=True).prop(guide, "view_mode", expand=True)
-        if guide.free_view:
-            column.prop(guide, "free_angle", text="Angle")
-            column.prop(guide, "free_distance", text="Distance")
+        if kind.uses_views:
+            column = _titled(layout, "View")
+            column.row(align=True).prop(guide, "view_mode", expand=True)
+            if guide.free_view:
+                column.prop(guide, "free_angle", text="Angle")
+                column.prop(guide, "free_distance", text="Distance")
 
         _titled(layout, "Target Object").prop(guide, "target", text="")
 
@@ -174,22 +203,17 @@ class PROPORTIONGUIDE_PT_texts(_ActiveGuidePanel, bpy.types.Panel):
         layout = self.layout
         guide = context.scene.proportion_guide.active_guide
         layout.prop(guide, "text_size", text="Size")
+        kind = kinds.of(guide)
         # The texts of the parts are written along the bar.
-        if guide.kind != "LINE" and guide.bar != "NONE":
+        if kind.has_fractions(guide):
             column = _titled(layout, "Part Label")
             column.prop(guide, "part_text", text="", placeholder="Replaces the fraction")
             row = layout.row()
             row.active = not guide.part_text
             row.prop(guide, "show_fractions")
 
-        parts = geometry.part_count(guide)
-        fields = geometry.label_fields(parts)
-        if guide.kind == "LINE":
-            titles = ("Line",)
-        else:
-            start_name, end_name = BOUND_NAMES[guide.axis]
-            titles = (start_name, *_inner_line_names(parts), end_name)
-        column = _titled(layout, "Line Names")
+        fields, titles = kind.label_fields(guide), kind.label_titles(guide)
+        column = _titled(layout, kind.names_title)
         # Listed from the end to the start: for heights, the order seen on screen.
         for field, title in reversed(list(zip(fields, titles, strict=True))):
             column.prop(guide, field, text="", placeholder=title)

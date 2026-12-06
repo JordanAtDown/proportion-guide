@@ -5,6 +5,38 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+### Added
+
+- *Circle* guides, in the *2D* buttons: a circle around the model that shows in the views you turn on,
+  with its center and radius to drag, 1 to 6 concentric *Rings*, and a name. Its *Inside* setting,
+  *Half*, *Thirds* or *Cross*, adds the lines across it.
+- *Cross* guides: two lines crossing at a center, each with its own length to drag.
+- *Tilted Line* guides: a line at an *Angle*, turned and lengthened by a grip at its end, with its angle
+  written beside it. The grip turns it by steps of 5°, or finely while Shift is held.
+- *Sphere* guides, in a new *Volume* block: the outline, a meridian and the equator of a sphere, seen
+  alike from every direction and in perspective. Its *Shape* setting is *Sphere*, resized by a single
+  handle on its outline, or *Ellipsoid*, stretched by a handle for each of its width, depth and height;
+  choosing *Sphere* makes it round again. Its *Median* setting, *Half*, *Thirds* or *Custom*,
+  cuts it into 2 to 6 horizontal slices, each median with a name of its own.
+- *Cube* guides, in the *Volume* block: a box around the model, aligned with the axes and seen from every
+  direction, with a handle for each of its width, depth and height. It has the same *Median* setting as
+  the sphere.
+- A handle on the outline of a sphere, an ellipsoid or a cube, with its own icon of two diagonal arrows,
+  resizes the whole volume at once.
+- Dragging the center of a sphere, a cube, a cross or a tilted line moves it freely in the view; press X, Y or Z while
+  dragging to hold the move to that axis, and the same key again to free it.
+- *Sides* setting of the sphere, *Loomis*: two vertical planes cut its sides off, as in Loomis's method
+  for the head, with a *Cut* slider for how far from the center they stand, and a *Color* of their own
+  to tell them from the medians.
+- A grip beside the others in the view centers a guide on its model, keeping its size.
+- Hovering or dragging a handle stresses the lines it changes, in white with a halo of the color of the
+  guide, and fades the other lines of the guide while it is dragged.
+
+### Changed
+
+- The zip is now named `sculpt-guides-X.Y.Z.zip`, and the extension is described as "Sculpt guides over
+  the 3D view".
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

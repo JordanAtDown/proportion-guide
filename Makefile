@@ -12,7 +12,7 @@ BLENDER ?= blender
 SRC := proportion_guide
 DIST := dist
 MANIFEST_VERSION = $(shell python3 -B tools/release.py version)
-ZIP = $(DIST)/$(SRC)-$(MANIFEST_VERSION).zip
+ZIP = $(DIST)/sculpt-guides-$(MANIFEST_VERSION).zip
 
 # A Windows blender.exe driven from WSL needs Windows-style paths.
 ifneq ($(filter %.exe,$(BLENDER)),)
@@ -41,7 +41,7 @@ validate:
 
 build: validate
 	rm -rf $(DIST) && mkdir -p $(DIST)
-	$(BPY) tools/blender_ext.py build --source-dir $(SRC) --output-dir $(DIST)
+	$(BPY) tools/blender_ext.py build --source-dir $(SRC) --output-filepath $(ZIP)
 	$(BPY) tools/blender_ext.py validate $(ZIP)
 	$(BPY) tools/check_package.py $(ZIP)
 
