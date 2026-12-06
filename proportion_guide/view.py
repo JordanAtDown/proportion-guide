@@ -23,14 +23,30 @@ def facing(direction, views, tolerance=ALIGNED_DEGREES):
     return view if view and angle <= tolerance else None
 
 
-def of_guide(guide, direction, free_angle):
+def side(direction):
+    """The side looked from: the closest of the six, however far the view is turned."""
+    return facing(direction, geometry.NORMAL_INDEX, 180.0)
+
+
+def of_guide(guide, direction, perspective=False):
     """The view a guide is drawn as when looked at from `direction`, None if it is not shown.
 
-    A guide persisting in free views stays until `free_angle` degrees away from one of its views.
+    A fixed guide only shows in orthographic views looking straight at it. A guide persisting in
+    free views stays, in any projection, until its own angle away from one of its views.
     """
+    if perspective and not guide.free_view:
+        return None
     views = [view for view in geometry.VIEWS[guide.axis] if geometry.shown(guide, view)]
-    tolerance = max(free_angle, ALIGNED_DEGREES) if guide.free_view else ALIGNED_DEGREES
+    tolerance = ALIGNED_DEGREES
+    if guide.free_view:
+        # Seen from its side, a plane of lines is a single line: never quite that far.
+        tolerance = min(max(math.degrees(guide.free_angle), tolerance), 90 - ALIGNED_DEGREES)
     return facing(direction, views, tolerance)
+
+
+def of_region(guide, region_3d):
+    """The view a guide is drawn as in a `RegionView3D`, None if it is not shown there."""
+    return of_guide(guide, direction(region_3d), region_3d.is_perspective)
 
 
 def direction(region_3d):

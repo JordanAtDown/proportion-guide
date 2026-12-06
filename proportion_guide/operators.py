@@ -1,12 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Create, order and fit guides."""
+"""Create, order and turn guides."""
 
 import bpy
 from bpy.props import BoolProperty, EnumProperty
-from mathutils import Vector
 
-from . import geometry
-from .properties import AXES, BARS, KINDS, default_name, redraw_views
+from . import geometry, placement
+from .properties import (
+    AXES,
+    BARS,
+    KIND_LABELS,
+    KINDS,
+    ORIENTATIONS,
+    default_name,
+    has_default_name,
+    redraw_views,
+    rename_after_settings,
+    unique_name,
+)
+from .view import direction, side
 
 PALETTE = (
     (0.97, 0.44, 0.44),  # red
@@ -18,34 +29,46 @@ PALETTE = (
 )
 
 
-def _unique_name(base, items):
-    taken = {item.name for item in items}
-    name, number = base, 1
-    while name in taken:
-        name = f"{base}.{number:03d}"
-        number += 1
-    return name
-
-
 def _active_object_box(context):
-    """World-space bounding box of the active object, or None if it has no extent."""
-    obj = context.active_object
-    if obj is None:
-        return None
-    evaluated = obj.evaluated_get(context.evaluated_depsgraph_get())
-    corners = [evaluated.matrix_world @ Vector(corner) for corner in evaluated.bound_box]
-    box_min = tuple(min(corner[i] for corner in corners) for i in range(3))
-    box_max = tuple(max(corner[i] for corner in corners) for i in range(3))
-    if all(high - low <= 1e-6 for low, high in zip(box_min, box_max, strict=True)):
-        return None
-    return box_min, box_max
+    return placement.object_box(context.active_object, context.evaluated_depsgraph_get())
 
 
-def _fit(guide, box):
-    guide.box_min, guide.box_max = box
-    guide.start, guide.end, guide.extent_min, guide.extent_max = geometry.fit(
-        guide.kind, guide.axis, *box
-    )
+def _guide_box(guide, context):
+    """The box the guide is placed around; for guides of older files, that of the active object."""
+    box = (tuple(guide.box_min), tuple(guide.box_max))
+    return _active_object_box(context) if box[0] == box[1] else box
+
+
+# The view an operator works from, given by scripts; else the one the user is looking from.
+VIEWS = (("CURRENT", "Current", ""), *((view, view.title(), "") for view in geometry.NORMAL_INDEX))
+
+
+def _seen_view(context, chosen):
+    """The side the user looks from, unless a script chose one."""
+    if chosen != "CURRENT":
+        return chosen
+    space = context.space_data
+    if space is None or space.type != "VIEW_3D":
+        return "FRONT"
+    return side(direction(space.region_3d))
+
+
+def _view_choice():
+    options = {"HIDDEN", "SKIP_SAVE"}
+    return EnumProperty(name="View", items=VIEWS, default="CURRENT", options=options)
+
+
+def _usual_bar(axis):
+    # Heights are joined on the right, widths and depths below.
+    return "MAX" if axis == "HEIGHT" else "MIN"
+
+
+def _show_usual_views(guide, seen):
+    """Show a guide from the front, back and sides, and where it is made from if elsewhere."""
+    wanted = (*geometry.DEFAULT_VIEWS, seen, geometry.OPPOSITE_VIEW[seen])
+    for view in geometry.ALL_VIEWS:
+        setattr(guide, f"show_{view.lower()}", view in wanted)
+    guide.all_views = True
 
 
 class _ActiveGuideOperator:
@@ -63,39 +86,100 @@ class PROPORTIONGUIDE_OT_guide_add(bpy.types.Operator):
     bl_label = "Add Guide"
     bl_options = {"REGISTER", "UNDO"}
 
-    axis: EnumProperty(name="Axis", items=AXES, default="HEIGHT")
+    axis: EnumProperty(name="Direction", items=AXES, default="HEIGHT", options={"SKIP_SAVE"})
     kind: EnumProperty(name="Type", items=KINDS, default="THIRDS")
+    view: _view_choice()
+
+    @classmethod
+    def description(cls, context, properties):
+        label = KIND_LABELS[properties.kind]
+        return f"Add a {label} guide in front of the active object, or at the 3D cursor without one"
 
     def execute(self, context):
         settings = context.scene.proportion_guide
-        box = _active_object_box(context) or geometry.default_box(context.scene.cursor.location)
-        name = _unique_name(default_name(self.axis, self.kind), settings.guides)
+        box = _active_object_box(context)
+        target = context.active_object if box else None
+        seen = _seen_view(context, self.view)
+        name = unique_name(default_name(self.axis, self.kind), settings.guides)
         color = PALETTE[len(settings.guides) % len(PALETTE)]
-        # Heights are joined on the right, widths and depths below.
-        bar = "MAX" if self.axis == "HEIGHT" else "MIN"
-        neighbors = sum(
-            other.axis == self.axis and other.bar == bar and other.kind != "LINE"
-            for other in settings.guides
-        )
 
-        guide = settings.guides.add()
+        settings.guides.add()
+        # At the top of the list, so drawn over the others.
+        settings.guides.move(len(settings.guides) - 1, 0)
+        settings.active_guide_index = 0
+        guide = settings.active_guide
         guide.axis = self.axis
         guide.kind = self.kind
         guide.name = name
         guide.color = color
-        for view in geometry.VIEWS[self.axis]:
-            setattr(guide, f"show_{view.lower()}", view in geometry.DEFAULT_VIEWS[self.axis])
-        guide.bar = bar
-        _fit(guide, box)
-        if self.kind != "LINE":
-            # Each bar a step further out, so that they do not hide one another.
-            guide.extent_min, guide.extent_max = geometry.stagger(
-                self.axis, guide.extent_min, guide.extent_max, bar, neighbors
-            )
+        guide.bar = _usual_bar(self.axis)
+        # Set here and not as the default, which guides of older files would take.
+        guide.free_view = True
+        guide.locked = False  # to be placed right away
+        # Written even when the default: what is not is taken for an older file's guide.
+        guide.text_size = settings.text_size
+        guide.target = target
+        box = box or geometry.default_box(context.scene.cursor.location)
+        _show_usual_views(guide, seen)
+        placement.frame(guide, settings.guides, box)
+        redraw_views()
+        return {"FINISHED"}
 
-        # At the top of the list, so drawn over the others.
-        settings.guides.move(len(settings.guides) - 1, 0)
-        settings.active_guide_index = 0
+
+class PROPORTIONGUIDE_OT_guide_direction(_ActiveGuideOperator, bpy.types.Operator):
+    """Make the lines of the active guide horizontal or vertical"""
+
+    bl_idname = "proportion_guide.guide_direction"
+    bl_label = "Set Direction"
+
+    orientation: EnumProperty(name="Direction", items=ORIENTATIONS, default="HORIZONTAL")
+
+    @classmethod
+    def description(cls, context, properties):
+        text = next(text for key, _label, text in ORIENTATIONS if key == properties.orientation)
+        return f"{text}. Changing places the guide around its model again"
+
+    def execute(self, context):
+        settings = context.scene.proportion_guide
+        guide = settings.active_guide
+        axis = geometry.ORIENTATION_AXIS[self.orientation]
+        if guide.axis == axis:  # nothing to place again
+            return {"CANCELLED"}
+        # Around the same model, whatever is active now.
+        box = _guide_box(guide, context) or geometry.default_box(context.scene.cursor.location)
+        follows = has_default_name(guide)
+        # A guide of the depth only, from an older file, was not shown from the front.
+        former = guide.axis == "DEPTH"
+        guide.axis = axis
+        if guide.bar != "NONE":
+            guide.bar = _usual_bar(axis)
+        if former:
+            _show_usual_views(guide, _seen_view(context, "CURRENT"))
+        placement.frame(guide, settings.guides, box)
+        if follows:
+            rename_after_settings(guide)
+        redraw_views()
+        return {"FINISHED"}
+
+
+class PROPORTIONGUIDE_OT_guide_kind(_ActiveGuideOperator, bpy.types.Operator):
+    """Choose the type of the active guide"""
+
+    bl_idname = "proportion_guide.guide_kind"
+    bl_label = "Set Type"
+
+    kind: EnumProperty(name="Type", items=KINDS, default="THIRDS")
+
+    @classmethod
+    def description(cls, context, properties):
+        label, text = next((name, text) for key, name, text in KINDS if key == properties.kind)
+        return f"{label}: {text.lower()}"
+
+    def execute(self, context):
+        guide = context.scene.proportion_guide.active_guide
+        if guide.kind == self.kind:
+            return {"CANCELLED"}
+        guide.kind = self.kind
         redraw_views()
         return {"FINISHED"}
 
@@ -137,22 +221,6 @@ class PROPORTIONGUIDE_OT_guide_move(_ActiveGuideOperator, bpy.types.Operator):
         return {"FINISHED"}
 
 
-class PROPORTIONGUIDE_OT_guide_fit(_ActiveGuideOperator, bpy.types.Operator):
-    """Set the bounds and line length of the active guide to frame the active object"""
-
-    bl_idname = "proportion_guide.guide_fit"
-    bl_label = "Fit to Active Object"
-
-    def execute(self, context):
-        box = _active_object_box(context)
-        if box is None:
-            self.report({"WARNING"}, "No active object with a size to fit to")
-            return {"CANCELLED"}
-        _fit(context.scene.proportion_guide.active_guide, box)
-        redraw_views()
-        return {"FINISHED"}
-
-
 class PROPORTIONGUIDE_OT_guide_bar(_ActiveGuideOperator, bpy.types.Operator):
     """Choose the side of the bar joining the lines of the active guide"""
 
@@ -169,7 +237,7 @@ class PROPORTIONGUIDE_OT_guide_bar(_ActiveGuideOperator, bpy.types.Operator):
 
     def execute(self, context):
         guide = context.scene.proportion_guide.active_guide
-        geometry.set_bar(guide, self.side, _active_object_box(context))
+        geometry.set_bar(guide, self.side, _guide_box(guide, context))
         redraw_views()
         return {"FINISHED"}
 
@@ -191,9 +259,10 @@ class PROPORTIONGUIDE_OT_set_all_visible(_ActiveGuideOperator, bpy.types.Operato
 
 CLASSES = (
     PROPORTIONGUIDE_OT_guide_add,
+    PROPORTIONGUIDE_OT_guide_direction,
+    PROPORTIONGUIDE_OT_guide_kind,
     PROPORTIONGUIDE_OT_guide_remove,
     PROPORTIONGUIDE_OT_guide_move,
-    PROPORTIONGUIDE_OT_guide_fit,
     PROPORTIONGUIDE_OT_guide_bar,
     PROPORTIONGUIDE_OT_set_all_visible,
 )

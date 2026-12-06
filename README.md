@@ -31,7 +31,7 @@ To update the extension, install the zip of the new version the same way.
 
 1. Select the head and switch to the front view (`Numpad 1`).
 2. Open the sidebar of the 3D view (`N`), *Proportion Guide* tab, and add a guide.
-3. Turn on *Edit in View* to adjust it with the handles; turn it off to go back to sculpting.
+3. Adjust it with its handles; close its padlock in the list to go back to sculpting.
 
 Hover over a button or a handle to see what it does.
 

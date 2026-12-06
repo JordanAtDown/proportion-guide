@@ -4,8 +4,6 @@
 Everything is drawn in screen space, on top of the model, so that thin lines stay sharp.
 """
 
-import math
-
 import blf
 import bpy
 import gpu
@@ -25,17 +23,28 @@ FONT = 0
 TEXT_SHADOW_BLUR = 5
 
 _handles = []
+# The side each 3D view was last seen from, by region.
+_sides = {}
+
+
+def _follow_side(context):
+    """Redraw the sidebar when the view reaches another side: its direction buttons follow."""
+    key = context.region.as_pointer()
+    seen = view.side(view.direction(context.region_data))
+    if _sides.get(key) == seen:
+        return
+    _sides[key] = seen
+    for region in context.area.regions:
+        if region.type == "UI":
+            region.tag_redraw()
 
 
 def _guides_in_view(context):
     """Each guide shown here, in drawing order: (guide, view it is drawn as, lines)."""
-    settings = context.scene.proportion_guide
-    direction = view.direction(context.region_data)
-    free_angle = math.degrees(settings.free_angle)
     drawn = []
     # The first guide of the list is drawn last, over the others.
-    for guide in reversed(settings.guides):
-        side = view.of_guide(guide, direction, free_angle)
+    for guide in reversed(context.scene.proportion_guide.guides):
+        side = view.of_region(guide, context.region_data)
         if side:
             drawn.append((guide, side, geometry.guide_lines(guide, side)))
     return drawn
@@ -118,8 +127,8 @@ def _texts(guide, lines, side, project):
 
 
 def _draw_text(settings, guide, text, is_name, anchor, other, scale):
-    """A name, or a slightly smaller part text, with the text style shared by all the guides."""
-    blf.size(FONT, settings.text_size * scale * (1.0 if is_name else FRACTION_SCALE))
+    """A name, or a slightly smaller part text, in the size of the guide and the shared style."""
+    blf.size(FONT, guide.text_size * scale * (1.0 if is_name else FRACTION_SCALE))
     # Measured on fixed letters, so that every label has the same height and baseline.
     text_height = blf.dimensions(FONT, "H")[1]
     pad_x, pad_y = (padding * scale for padding in TEXT_PADDING)
@@ -146,6 +155,7 @@ def _draw_text(settings, guide, text, is_name, anchor, other, scale):
 def _draw():
     context = bpy.context
     region, region_3d = context.region, context.region_data
+    _follow_side(context)
     drawn = _guides_in_view(context)
     if not drawn:  # without lines there are no handles either
         return
@@ -178,4 +188,5 @@ def register():
 def unregister():
     while _handles:
         bpy.types.SpaceView3D.draw_handler_remove(_handles.pop(), "WINDOW")
+    _sides.clear()
     redraw_views()

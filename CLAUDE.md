@@ -41,13 +41,15 @@ All in `proportion_guide/`:
 | `geometry.py`   | Lines, handles and drags in world space (**no `bpy`**)      |
 | `screen.py`     | Shapes in region pixels (**no `bpy`**)                      |
 | `view.py`       | Which view of a guide a 3D view shows (**no `bpy`** import) |
+| `pictograms.py` | Icons of the sidebar buttons (**no `bpy`**)                 |
 | `draw.py`       | The one screen-space `SpaceView3D` draw handler             |
 | `handles.py`    | Grips to drag or click in the view                          |
 | `paint.py`      | GPU calls, with Blender's built-in shaders                  |
-| `operators.py`  | Add, delete, order and fit guides, choose the bar side      |
+| `placement.py`  | Fit guides around objects and make them follow              |
+| `operators.py`  | Add, delete, order and turn guides, set the bar side        |
 | `panel.py`      | The sidebar tab                                             |
 
-- Keep `geometry.py`, `screen.py` and `view.py` free of `bpy`, and put logic there so it is tested.
+- Keep `geometry.py`, `screen.py`, `view.py` and `pictograms.py` free of `bpy`, and put logic there so it is tested.
 - Guides never add objects to the scene and are never selectable. Computed lines are never stored.
 - Gizmos only catch the mouse and report hovering; `draw.py` paints the grips after the lines,
   which would otherwise cross them. Custom shaders drawn from a gizmo came out washed out.

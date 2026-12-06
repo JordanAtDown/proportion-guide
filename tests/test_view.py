@@ -29,7 +29,8 @@ def tilted(name, degrees):
 
 def guide(**values):
     shown = {f"show_{name.lower()}": True for name in DIRECTIONS}
-    return SimpleNamespace(**(shown | dict(axis="HEIGHT", visible=True, free_view=False) | values))
+    defaults = dict(axis="HEIGHT", visible=True, free_view=False, free_angle=math.radians(30))
+    return SimpleNamespace(**(shown | defaults | values))
 
 
 class FacingTest(unittest.TestCase):
@@ -47,20 +48,33 @@ class FacingTest(unittest.TestCase):
 
 class GuideViewTest(unittest.TestCase):
     def test_a_guide_shows_in_the_views_of_its_axis_that_are_on(self):
-        self.assertEqual(view.of_guide(guide(), tilted("BACK", 0), 30), "BACK")
-        self.assertIsNone(view.of_guide(guide(), tilted("TOP", 0), 30))
-        self.assertIsNone(view.of_guide(guide(show_back=False), tilted("BACK", 0), 30))
-        self.assertIsNone(view.of_guide(guide(visible=False), tilted("BACK", 0), 30))
+        self.assertEqual(view.of_guide(guide(), tilted("BACK", 0)), "BACK")
+        self.assertIsNone(view.of_guide(guide(axis="DEPTH"), tilted("FRONT", 0)))
+        self.assertIsNone(view.of_guide(guide(show_back=False), tilted("BACK", 0)))
+        self.assertIsNone(view.of_guide(guide(visible=False), tilted("BACK", 0)))
 
     def test_only_a_persisting_guide_stays_in_a_turned_view(self):
         turned = tilted("FRONT", 25)
-        self.assertIsNone(view.of_guide(guide(), turned, 30))
-        self.assertEqual(view.of_guide(guide(free_view=True), turned, 30), "FRONT")
-        self.assertIsNone(view.of_guide(guide(free_view=True), turned, 20))
+        self.assertIsNone(view.of_guide(guide(), turned))
+        self.assertEqual(view.of_guide(guide(free_view=True), turned), "FRONT")
+        narrow = guide(free_view=True, free_angle=math.radians(20))
+        self.assertIsNone(view.of_guide(narrow, turned))
+
+    def test_a_fixed_guide_only_shows_in_orthographic_views(self):
+        straight = tilted("FRONT", 0)
+        self.assertEqual(view.of_guide(guide(), straight, perspective=False), "FRONT")
+        self.assertIsNone(view.of_guide(guide(), straight, perspective=True))
+        self.assertEqual(view.of_guide(guide(free_view=True), straight, perspective=True), "FRONT")
 
     def test_it_stays_by_a_view_that_is_on_even_if_another_is_closer(self):
-        only_front = guide(free_view=True, show_right=False)
-        self.assertEqual(view.of_guide(only_front, tilted("FRONT", 50), 60), "FRONT")
+        only_front = guide(free_view=True, free_angle=math.radians(60), show_right=False)
+        self.assertEqual(view.of_guide(only_front, tilted("FRONT", 50)), "FRONT")
+
+    def test_a_guide_never_shows_edge_on(self):
+        only_front = guide(free_view=True, free_angle=math.radians(90))
+        only_front.show_back = only_front.show_right = only_front.show_left = False
+        self.assertEqual(view.of_guide(only_front, tilted("FRONT", 88)), "FRONT")
+        self.assertIsNone(view.of_guide(only_front, tilted("FRONT", 90)))
 
     def test_every_view_of_an_axis_has_a_direction(self):
         self.assertEqual(set(geometry.NORMAL_INDEX), set(DIRECTIONS))

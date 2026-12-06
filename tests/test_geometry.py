@@ -23,12 +23,7 @@ def guide(**values):
         show_top=True,
         show_bottom=True,
         free_view=False,
-        offset_front=0.0,
-        offset_back=0.0,
-        offset_right=0.0,
-        offset_left=0.0,
-        offset_top=0.0,
-        offset_bottom=0.0,
+        free_distance=0.0,
         box_min=(0.0, 0.0, 0.0),
         box_max=(0.0, 0.0, 0.0),
         color=(1.0, 0.0, 0.0),
@@ -72,7 +67,7 @@ class LineTest(unittest.TestCase):
         self.assertEqual((front[1].start, front[1].end), ((-1.0, 1.0, 1.0), (1.0, 1.0, 1.0)))
         side = geometry.guide_lines(guide(), "RIGHT")
         self.assertEqual((side[1].start, side[1].end), ((0.0, -2.0, 1.0), (0.0, 4.0, 1.0)))
-        self.assertEqual(geometry.guide_lines(guide(), "TOP"), [])
+        self.assertEqual(len(geometry.guide_lines(guide(), "TOP")), 4)
 
     def test_width_lines_run_up_in_front_and_back_from_the_top(self):
         width = guide(axis="WIDTH", kind="LINE", start=0.5)
@@ -80,7 +75,7 @@ class LineTest(unittest.TestCase):
         self.assertEqual((front.start, front.end), ((0.5, 1.0, 0.0), (0.5, 1.0, 6.0)))
         (top,) = geometry.guide_lines(width, "TOP")
         self.assertEqual((top.start, top.end), ((0.5, -2.0, 3.0), (0.5, 4.0, 3.0)))
-        self.assertEqual(geometry.guide_lines(width, "RIGHT"), [])
+        self.assertEqual(geometry.guide_lines(guide(axis="DEPTH"), "FRONT"), [])
 
     def test_every_line_of_a_guide_in_parts_has_its_name(self):
         target = guide(kind="PARTS", parts=6, end=6.0, label_third="Mouth", label_fifth="Eyes")
@@ -94,6 +89,110 @@ class LineTest(unittest.TestCase):
     def test_hidden_guide_or_view(self):
         self.assertEqual(geometry.guide_lines(guide(visible=False), "FRONT"), [])
         self.assertEqual(geometry.guide_lines(guide(show_right=False), "RIGHT"), [])
+
+
+class MeasureTest(unittest.TestCase):
+    def test_a_guide_keeps_its_direction_and_divides_what_the_view_shows(self):
+        expected = {
+            "FRONT": ("HEIGHT", "WIDTH"),
+            "BACK": ("HEIGHT", "WIDTH"),
+            "RIGHT": ("HEIGHT", "DEPTH"),
+            "LEFT": ("HEIGHT", "DEPTH"),
+            "TOP": ("DEPTH", "WIDTH"),
+            "BOTTOM": ("DEPTH", "WIDTH"),
+        }
+        for view, axes in expected.items():
+            with self.subTest(view=view):
+                found = tuple(geometry.view_axis(axis, view) for axis in ("HEIGHT", "WIDTH"))
+                self.assertEqual(found, axes)
+                for axis, way in (("HEIGHT", "HORIZONTAL"), ("WIDTH", "VERTICAL")):
+                    self.assertEqual(geometry.orientation_in(axis, view), way)
+                    target = guide(axis=axis, box_max=(2.0, 4.0, 8.0))
+                    low, high = geometry.segment(target, view, 0.0)
+                    changed = [i for i in range(3) if low[i] != high[i]]
+                    self.assertEqual(changed, [geometry.cross_index(found[axis == "WIDTH"], view)])
+
+    def test_guides_of_the_depth_only_run_differently_from_above(self):
+        self.assertEqual(geometry.orientation_in("DEPTH", "RIGHT"), "VERTICAL")
+        self.assertEqual(geometry.orientation_in("DEPTH", "TOP"), "HORIZONTAL")
+        self.assertEqual(geometry.guide_lines(guide(axis="DEPTH"), "FRONT"), [])
+
+
+class LinkedTest(unittest.TestCase):
+    """The same proportions of a model 2 wide, 4 deep and 8 tall."""
+
+    def placed(self, **values):
+        defaults = dict(
+            box_min=(0.0, 0.0, 0.0),
+            box_max=(2.0, 4.0, 8.0),
+            extent_min=[-0.2, -0.4, -0.8],
+            extent_max=[2.2, 4.4, 8.8],
+        )
+        return guide(**(defaults | values))
+
+    def assert_values(self, got, expected):
+        for value, wanted in zip(got, expected, strict=True):
+            self.assertAlmostEqual(value, wanted)
+
+    def test_a_vertical_guide_takes_the_same_place_through_the_depth(self):
+        target = self.placed(axis="WIDTH", start=0.5, end=1.5)  # a quarter and three quarters
+        self.assert_values(geometry.bounds(target, "FRONT"), (0.5, 1.5))
+        self.assert_values(geometry.bounds(target, "RIGHT"), (1.0, 3.0))
+        self.assert_values(geometry.reach(target, "RIGHT"), (-0.8, 8.8))
+        self.assert_values(geometry.bounds(target, "TOP"), (0.5, 1.5))
+        self.assert_values(geometry.reach(target, "TOP"), (-0.4, 4.4))
+
+    def test_a_horizontal_guide_divides_the_depth_from_above(self):
+        target = self.placed(start=2.0, end=6.0)
+        self.assert_values(geometry.bounds(target, "RIGHT"), (2.0, 6.0))
+        self.assert_values(geometry.reach(target, "RIGHT"), (-0.4, 4.4))
+        self.assert_values(geometry.bounds(target, "TOP"), (1.0, 3.0))
+        self.assert_values(geometry.reach(target, "TOP"), (-0.2, 2.2))
+
+    def test_what_is_dragged_in_one_view_moves_in_the_others(self):
+        target = self.placed(axis="WIDTH", start=0.5, end=1.5, bar="MIN")
+        geometry.drag(target, "RIGHT", "END", geometry.snapshot(target), (0.0, 1.0, 0.0))
+        self.assert_values(geometry.bounds(target, "FRONT"), (0.5, 2.0))
+        self.assert_values(geometry.bounds(target, "RIGHT"), (1.0, 4.0))
+        geometry.drag(target, "TOP", "MIN", geometry.snapshot(target), (0.0, -1.0, 0.0))
+        self.assert_values(geometry.reach(target, "TOP"), (-1.4, 4.4))
+        self.assert_values(geometry.reach(target, "FRONT"), (-2.8, 8.8))
+
+
+class FollowTest(unittest.TestCase):
+    def placed(self):
+        return guide(start=1.0, end=3.0, box_min=(-1.0, -2.0, 0.0), box_max=(1.0, 2.0, 4.0))
+
+    def test_a_guide_keeps_its_place_relative_to_the_box(self):
+        target = self.placed()
+        # Twice as tall and moved 10 along X.
+        before = target.box_min, target.box_max
+        geometry.follow(target, before, ((9.0, -2.0, 0.0), (11.0, 2.0, 8.0)))
+        self.assertEqual((target.start, target.end), (2.0, 6.0))
+        self.assertEqual(target.extent_min, [9.0, -2.0, 0.0])
+        self.assertEqual(target.extent_max, [11.0, 4.0, 12.0])
+        self.assertEqual((target.box_min, target.box_max), ([9.0, -2.0, 0.0], [11.0, 2.0, 8.0]))
+
+    def test_a_guide_placed_around_a_former_shape_goes_along(self):
+        target = self.placed()
+        # The object was made twice as tall by sculpting, then moved 10 along X.
+        before = (-1.0, -2.0, 0.0), (1.0, 2.0, 8.0)
+        geometry.follow(target, before, ((9.0, -2.0, 0.0), (11.0, 2.0, 8.0)))
+        self.assertEqual((target.start, target.end), (1.0, 3.0))
+        self.assertEqual((target.box_min, target.box_max), ([9.0, -2.0, 0.0], [11.0, 2.0, 4.0]))
+
+    def test_a_box_gone_flat_and_back_does_not_lose_the_size_of_the_guide(self):
+        target = self.placed()
+        tall, flat = ((-1.0, -2.0, 0.0), (1.0, 2.0, 4.0)), ((-1.0, -2.0, 5.0), (1.0, 2.0, 5.0))
+        geometry.follow(target, tall, flat)
+        self.assertEqual((target.start, target.end), (4.0, 6.0))
+        geometry.follow(target, flat, tall)
+        self.assertEqual((target.start, target.end), (1.0, 3.0))
+
+    def test_storage_precision_is_not_a_change(self):
+        box = ((0.0, 0.0, 100.0), (1.0, 1.0, 101.0))
+        self.assertTrue(geometry.same_box(box, ((0.0000001, 0.0, 100.0000076), box[1])))
+        self.assertFalse(geometry.same_box(box, ((0.001, 0.0, 100.0), box[1])))
 
 
 class PlaneTest(unittest.TestCase):
@@ -110,10 +209,8 @@ class PlaneTest(unittest.TestCase):
         self.assertEqual((front[1], back[1], left[0]), (-1.0, 3.0, -0.5))
 
     def test_the_distance_is_counted_towards_the_viewer(self):
-        front, back, left = self.depths(
-            free_view=True, offset_front=0.25, offset_back=0.5, offset_left=-0.25
-        )
-        self.assertEqual((front[1], back[1], left[0]), (-1.25, 3.5, -0.25))
+        front, back, left = self.depths(free_view=True, free_distance=0.25)
+        self.assertEqual((front[1], back[1], left[0]), (-1.25, 3.25, -0.75))
 
     def test_without_a_box_the_reach_of_the_lines_stands_for_it(self):
         target = guide(free_view=True)
@@ -124,6 +221,7 @@ class PlaneTest(unittest.TestCase):
         origin, direction = (0.0, -4.0, 0.0), (1.0, 2.0, 0.5)
         self.assertEqual(geometry.on_plane(origin, direction, 1, 0.0), (2.0, 0.0, 1.0))
         self.assertIsNone(geometry.on_plane(origin, (1.0, 0.0, 0.0), 1, 0.0))
+        self.assertIsNone(geometry.on_plane(origin, (1.0, 0.1, 0.0), 1, 0.0))  # grazing
         self.assertIsNone(geometry.on_plane(origin, direction, 1, -6.0, forward_only=True))
         self.assertEqual(geometry.on_plane(origin, direction, 1, -6.0), (-1.0, -6.0, -0.5))
 
@@ -143,12 +241,40 @@ class FitTest(unittest.TestCase):
         self.assertAlmostEqual(end - start, geometry.DEFAULT_SIZE[1])
 
 
+class ScreenSideTest(unittest.TestCase):
+    BOX = {"box_min": (0.0, 0.0, 0.0), "box_max": (2.0, 2.0, 2.0)}
+    REACH = {"extent_min": [-1.0, -1.0, -1.0], "extent_max": [5.0, 5.0, 5.0]}
+
+    def bar_at(self, axis, view, bar):
+        """Where the bar is along the axis the lines run along."""
+        target = guide(axis=axis, bar=bar, **self.BOX, **self.REACH)
+        across = geometry.cross_index(geometry.view_axis(axis, view), view)
+        return geometry.bar_segment(target, view)[0][across]
+
+    def test_the_bar_chosen_on_the_right_is_on_the_right_of_every_view(self):
+        # Right of the screen: +X seen from the front, -X from the back, +Y right, -Y left.
+        found = [self.bar_at("HEIGHT", view, "MAX") for view in geometry.VIEWS["HEIGHT"]]
+        self.assertEqual(found, [5.0, -3.0, 5.0, -3.0, 5.0, 5.0])
+
+    def test_the_bar_chosen_at_the_bottom_is_at_the_bottom_of_every_view(self):
+        # Seen from below, +Y goes down the screen.
+        found = [self.bar_at("WIDTH", view, "MIN") for view in geometry.VIEWS["WIDTH"]]
+        self.assertEqual(found, [-1.0, -1.0, -1.0, -1.0, -1.0, 3.0])
+
+    def test_ends_dragged_from_the_other_side_follow_the_mouse(self):
+        target = guide(bar="MAX", **self.BOX, **self.REACH)
+        before = geometry.handles(target, "BACK")["BAR"]
+        geometry.drag(target, "BACK", "BAR", geometry.snapshot(target), (-1.0, 0.0, 0.0))
+        self.assertEqual(geometry.handles(target, "BACK")["BAR"][0], before[0] - 1.0)
+        self.assertEqual(geometry.handles(target, "FRONT")["BAR"][0], 6.0)
+
+
 class HandleTest(unittest.TestCase):
     def test_a_line_has_no_end_bound(self):
         line = guide(kind="LINE")
         self.assertEqual(set(geometry.handles(guide(), "FRONT")), {"START", "END", "MIN", "MAX"})
         self.assertEqual(set(geometry.handles(line, "FRONT")), {"START", "MIN", "MAX"})
-        self.assertEqual(geometry.handles(guide(), "TOP"), {})
+        self.assertEqual(geometry.handles(guide(axis="DEPTH"), "FRONT"), {})
 
     def dragged(self, handle, moved, view="FRONT", **values):
         target = guide(**values)
@@ -160,8 +286,9 @@ class HandleTest(unittest.TestCase):
         self.assertEqual((target.start, target.end), (0.0, 9.0))
 
     def test_line_ends_move_in_the_viewed_direction_without_crossing(self):
-        target = self.dragged("MAX", (0.0, 4.0, 1.0), view="RIGHT")
-        self.assertEqual(target.extent_max, [1.0, 8.0, 6.0])
+        cube = {"box_min": (0.0, 0.0, 0.0), "box_max": (2.0, 2.0, 2.0)}
+        target = self.dragged("MAX", (0.0, 4.0, 1.0), view="RIGHT", **cube)
+        self.assertEqual(target.extent_max, [5.0, 4.0, 6.0])
         target = self.dragged("MIN", (9.0, 0.0, 0.0))
         self.assertEqual(target.extent_min, [1.0, -2.0, 0.0])
 
@@ -200,13 +327,12 @@ class BarTest(unittest.TestCase):
         self.assertEqual(texts[0][1:], ((1.0, 1.0, 0.5), (-1.0, 1.0, 0.5)))
         self.assertEqual(geometry.fractions(guide(bar="MAX", show_fractions=False), "FRONT"), [])
 
-    def test_a_text_of_its_own_replaces_the_fractions(self):
-        target = guide(kind="PARTS", parts=5, bar="MAX")
-        texts = [text for text, _on_bar, _across in geometry.fractions(target, "FRONT")]
-        self.assertEqual(texts, ["1/5"] * 5)
-        target.part_text = "one eye"
-        texts = [text for text, _on_bar, _across in geometry.fractions(target, "FRONT")]
-        self.assertEqual(texts, ["one eye"] * 5)
+    def test_a_label_replaces_the_fractions(self):
+        for asked_for in (True, False):
+            target = guide(kind="PARTS", parts=5, bar="MAX", show_fractions=asked_for)
+            target.part_text = "one eye"
+            texts = [text for text, _on_bar, _across in geometry.fractions(target, "FRONT")]
+            self.assertEqual(texts, ["one eye"] * 5)
 
     def test_dragging_the_bar_along_it_moves_the_whole_guide(self):
         target = self.dragged("BAR", (0.2, 0.0, 2.0), bar="MAX")

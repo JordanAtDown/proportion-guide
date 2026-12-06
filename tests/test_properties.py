@@ -1,3 +1,4 @@
+import math
 import sys
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import proportion_guide  # noqa: E402
-from proportion_guide import properties  # noqa: E402
+from proportion_guide import geometry, properties  # noqa: E402
 
 ops = bpy.ops.proportion_guide
 
@@ -45,28 +46,35 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(shown, (True,) * 4)
         self.assert_vector(guide.box_min, (-1.0, -3.0, 0.0))
         self.assert_vector(guide.box_max, (3.0, 3.0, 4.0))
-        self.assertFalse(guide.free_view)
+        self.assertEqual(guide.target, bpy.context.active_object)
+        self.assertTrue(guide.free_view)
+        self.assertAlmostEqual(guide.free_distance, 0.2)
+        self.assertAlmostEqual(math.degrees(guide.free_angle), 90, places=4)
 
     def test_guide_without_object_stands_on_the_cursor(self):
         bpy.context.scene.cursor.location = (0.0, 0.0, 3.0)
         ops.guide_add(axis="WIDTH", kind="LINE")
         guide = self.settings.active_guide
         self.assertAlmostEqual(guide.start, 0.0)
-        self.assertEqual((guide.show_front, guide.show_back, guide.show_top), (True, True, False))
-        self.assertEqual({"CANCELLED"}, ops.guide_fit())
+        self.assertEqual((guide.show_front, guide.show_right, guide.show_top), (True, True, False))
+        self.assertIsNone(guide.target)
 
     def test_new_guides_go_on_top_and_can_be_reordered(self):
         ops.guide_add(axis="HEIGHT", kind="HALF")
         ops.guide_add(axis="HEIGHT", kind="THIRDS")
         ops.guide_add(axis="HEIGHT", kind="HALF")
-        self.assertEqual(self.names(), ["Height Half.001", "Height Thirds", "Height Half"])
+        self.assertEqual(
+            self.names(), ["Horizontal Half.001", "Horizontal Thirds", "Horizontal Half"]
+        )
         colors = {tuple(guide.color) for guide in self.settings.guides}
         self.assertEqual(len(colors), 3)
 
         self.assertEqual({"CANCELLED"}, ops.guide_move(direction="UP"))
         ops.guide_move(direction="DOWN")
-        self.assertEqual(self.names(), ["Height Thirds", "Height Half.001", "Height Half"])
-        self.assertEqual(self.settings.active_guide.name, "Height Half.001")
+        self.assertEqual(
+            self.names(), ["Horizontal Thirds", "Horizontal Half.001", "Horizontal Half"]
+        )
+        self.assertEqual(self.settings.active_guide.name, "Horizontal Half.001")
 
         ops.set_all_visible(visible=False)
         self.assertFalse(any(guide.visible for guide in self.settings.guides))
@@ -90,7 +98,7 @@ class GuideTest(unittest.TestCase):
     def test_guide_in_parts_has_between_two_and_six(self):
         ops.guide_add(axis="WIDTH", kind="PARTS")
         guide = self.settings.active_guide
-        self.assertEqual((guide.name, guide.parts, guide.bar), ("Width Parts", 4, "MIN"))
+        self.assertEqual((guide.name, guide.parts, guide.bar), ("Vertical Custom", 4, "MIN"))
         guide.parts = 40
         self.assertEqual(guide.parts, 6)
         guide.parts = 0
@@ -105,17 +113,145 @@ class GuideTest(unittest.TestCase):
         guide.kind = "LINE"
         self.assertEqual(guide.name, "Face")
 
+    def test_view_mode_is_chosen_as_one_setting(self):
+        ops.guide_add(axis="HEIGHT", kind="HALF")
+        guide = self.settings.active_guide
+        self.assertEqual(guide.view_mode, "FREE")
+        guide.view_mode = "FIXED"
+        self.assertFalse(guide.free_view)
+
+    def test_new_guides_are_unlocked_and_those_of_older_files_locked(self):
+        ops.guide_add(axis="HEIGHT", kind="HALF")
+        self.assertFalse(self.settings.active_guide.locked)
+        self.assertTrue(self.settings.guides.add().locked)
+
+    def test_a_guide_follows_its_object(self):
+        self.add_cube()
+        cube = bpy.context.active_object
+        ops.guide_add(axis="HEIGHT", kind="THIRDS")
+        guide = self.settings.active_guide
+        self.assertEqual(guide.target, cube)
+        guide.start = 1.0  # a quarter of the way up the cube, set by hand
+        cube.location.x += 10.0
+        cube.scale.z *= 2.0  # now spans z -2..6
+        bpy.context.view_layer.update()
+        self.assert_vector((guide.start, guide.end), (0.0, 6.0))
+        self.assert_vector(guide.extent_min, (8.6, -3.6, -2.8))
+
+        # Without a target, it stays where it is.
+        guide.target = None
+        cube.location.x = 0.0
+        bpy.context.view_layer.update()
+        self.assertAlmostEqual(guide.extent_min[0], 8.6, places=5)
+
+    def test_reshaping_an_object_leaves_its_guides_in_place(self):
+        self.add_cube()
+        cube = bpy.context.active_object
+        ops.guide_add(axis="HEIGHT", kind="THIRDS")
+        guide = self.settings.active_guide
+        guide.start = 1.0
+        for vertex in cube.data.vertices:  # as sculpting would: now spans z -2..6
+            vertex.co.z *= 2.0
+        cube.data.update()
+        bpy.context.view_layer.update()
+        self.assert_vector((guide.start, guide.end), (1.0, 4.0))
+        self.assert_vector(guide.box_max, (3.0, 3.0, 4.0))
+
+        cube.location.z += 10.0  # moving it still takes the guide along
+        bpy.context.view_layer.update()
+        self.assert_vector((guide.start, guide.end), (11.0, 14.0))
+
+    def test_applying_a_transform_leaves_the_guides_in_place(self):
+        self.add_cube()
+        ops.guide_add(axis="HEIGHT", kind="THIRDS")
+        guide = self.settings.active_guide
+        guide.start = 1.0
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        bpy.context.view_layer.update()
+        self.assert_vector((guide.start, guide.end), (1.0, 4.0))
+        self.assert_vector(guide.extent_min, (-1.4, -3.6, -0.4))
+
+    def test_choosing_another_object_places_the_guide_around_it(self):
+        ops.guide_add(axis="HEIGHT", kind="HALF")
+        guide = self.settings.active_guide
+        self.add_cube()
+        cube = bpy.context.active_object
+        guide.target = cube
+        self.assert_vector((guide.start, guide.end), (0.0, 4.0))
+        bpy.data.objects.remove(cube)
+        bpy.context.view_layer.update()
+        self.assertIsNone(guide.target)
+        self.assert_vector((guide.start, guide.end), (0.0, 4.0))
+
+    def test_changing_direction_places_the_guide_around_its_model_again(self):
+        self.add_cube()
+        ops.guide_add(axis="HEIGHT", kind="THIRDS")
+        bpy.ops.object.delete()
+        guide = self.settings.active_guide
+        self.assertEqual({"CANCELLED"}, ops.guide_direction(orientation="HORIZONTAL"))
+        ops.guide_direction(orientation="VERTICAL")
+        self.assertEqual((guide.name, guide.bar), ("Vertical Thirds", "MIN"))
+        self.assert_vector((guide.start, guide.end), (-1.0, 3.0))
+        guide.name, guide.bar, guide.show_back = "Eyes", "NONE", False
+        ops.guide_direction(orientation="HORIZONTAL")
+        self.assertEqual((guide.name, guide.bar, guide.show_back), ("Eyes", "NONE", False))
+        self.assert_vector((guide.start, guide.end), (0.0, 4.0))
+
+    def test_a_new_guide_is_horizontal_and_shows_from_the_front_back_and_sides(self):
+        def shown(guide):
+            return tuple(getattr(guide, f"show_{view.lower()}") for view in geometry.ALL_VIEWS)
+
+        ops.guide_add(kind="HALF", view="RIGHT")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.axis, guide.name), ("HEIGHT", "Horizontal Half"))
+        self.assertEqual(shown(guide), (True, True, True, True, False, False))
+        # Made from above, it also shows there rather than nowhere in sight.
+        ops.guide_add(kind="HALF", view="TOP")
+        self.assertEqual(shown(self.settings.active_guide), (True,) * 6)
+
+    def test_type_is_chosen_with_its_button(self):
+        ops.guide_add(kind="HALF")
+        self.assertEqual({"CANCELLED"}, ops.guide_kind(kind="HALF"))
+        ops.guide_kind(kind="PARTS")
+        self.assertEqual(self.settings.active_guide.name, "Horizontal Custom")
+
+    def test_default_names_stay_apart(self):
+        ops.guide_add(axis="HEIGHT", kind="HALF")
+        ops.guide_add(axis="HEIGHT", kind="HALF")
+        self.settings.active_guide.kind = "THIRDS"
+        self.settings.active_guide.kind = "HALF"
+        self.assertEqual(self.names(), ["Horizontal Half.001", "Horizontal Half"])
+
+    def test_a_former_default_name_still_follows_the_kind(self):
+        ops.guide_add(axis="HEIGHT", kind="HALF")
+        guide = self.settings.active_guide
+        guide.name = "Height Half"
+        guide.kind = "THIRDS"
+        self.assertEqual(guide.name, "Horizontal Thirds")
+
+    def test_each_guide_has_its_own_free_view_angle_and_distance(self):
+        ops.guide_add(axis="HEIGHT", kind="HALF")
+        ops.guide_add(axis="WIDTH", kind="LINE")
+        first, second = self.settings.guides
+        first.free_distance, first.free_angle = 0.5, 1.0
+        self.assertAlmostEqual(second.free_distance, 0.2)
+        self.assertAlmostEqual(math.degrees(second.free_angle), 90, places=4)
+
     def test_guides_of_an_older_file_keep_showing_in_the_same_views(self):
         guide = self.settings.guides.add()
         # All that version 1.1 wrote about the views.
         guide.show_front, guide.show_side, guide.show_top = False, True, False
+        self.settings.text_size = 18  # then shared by all the guides
         with tempfile.TemporaryDirectory() as directory:
             path = str(Path(directory) / "older.blend")
             bpy.ops.wm.save_as_mainfile(filepath=path)
             bpy.ops.wm.open_mainfile(filepath=path)
         guide = self.settings.guides[0]
+        self.assertFalse(guide.free_view)
+        self.assertEqual(guide.text_size, 18)
         shown = (guide.show_back, guide.show_right, guide.show_left, guide.show_bottom)
         self.assertEqual(shown, (False, True, True, False))
+        self.assertFalse(guide.show_top)
         # What has been chosen since is left alone.
         guide.show_left = False
         properties.upgrade(bpy.context.scene)
@@ -133,7 +269,7 @@ class GuideTest(unittest.TestCase):
         self.settings.active_guide.label_fourth = "Ear"
         self.settings.active_guide_index = 1
         self.assertEqual(self.settings.text_background, 0.0)
-        self.settings.text_size = 18
+        self.settings.guides[0].text_size = 18
         self.settings.text_background = 0.5
         with tempfile.TemporaryDirectory() as directory:
             path = str(Path(directory) / "guides.blend")
@@ -143,11 +279,12 @@ class GuideTest(unittest.TestCase):
             bpy.ops.wm.open_mainfile(filepath=path)
             guide = self.settings.active_guide
             self.assertEqual((guide.kind, guide.label_first), ("HALF", "Eyeline"))
-            self.assertEqual(guide.part_text, "one eye")
+            self.assertEqual((guide.part_text, guide.locked), ("one eye", False))
             parts = self.settings.guides[0]
             self.assertEqual((parts.kind, parts.parts, parts.label_fourth), ("PARTS", 5, "Ear"))
             self.assertAlmostEqual(guide.end, 2.5)
-            self.assertEqual((self.settings.text_size, self.settings.text_background), (18, 0.5))
+            self.assertEqual((parts.text_size, guide.text_size), (18, 11))
+            self.assertEqual(self.settings.text_background, 0.5)
             self.assert_vector(guide.color, (0.25, 0.5, 0.75))
         self.assertEqual(len(bpy.context.scene.objects), 0)
 

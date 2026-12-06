@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Handles to adjust the active guide in the view, while "Edit in View" is on."""
-
-import math
+"""Handles to adjust the active guide in the view, unless it is locked."""
 
 import bpy
 from bpy.props import EnumProperty
@@ -63,16 +61,14 @@ def _grip_size(grip, upright, hovered, scale):
 
 def _view_of(context, guide):
     """The view the guide is drawn as in the current region, None if it is not shown there."""
-    settings = context.scene.proportion_guide
-    direction = view.direction(context.region_data)
-    return view.of_guide(guide, direction, math.degrees(settings.free_angle))
+    return view.of_region(guide, context.region_data)
 
 
 def _active_handles(context):
     """The grips of the active guide in a view: {handle: (position in pixels, upright)}."""
     guide = context.scene.proportion_guide.active_guide
     region, region_3d = context.region, context.region_data
-    if not context.window_manager.proportion_guide_edit or guide is None:
+    if guide is None or guide.locked:
         return {}
     side = _view_of(context, guide)
     points = geometry.handles(guide, side) if side else {}
@@ -83,7 +79,8 @@ def _active_handles(context):
         position = location_3d_to_region_2d(region, region_3d, point)
         return None if position is None else (position.x, position.y)
 
-    ends = [project(point) for point in geometry.segment(guide, side, guide.start)]
+    start, _end = geometry.bounds(guide, side)
+    ends = [project(point) for point in geometry.segment(guide, side, start)]
     upright = None not in ends and abs(ends[1][1] - ends[0][1]) > abs(ends[1][0] - ends[0][0])
     projected = ((key, project(point)) for key, point in points.items())
     grips = {key: (position, upright) for key, position in projected if position is not None}
@@ -251,10 +248,8 @@ class PROPORTIONGUIDE_GGT_handles(bpy.types.GizmoGroup):
 
     @classmethod
     def poll(cls, context):
-        return (
-            context.window_manager.proportion_guide_edit
-            and context.scene.proportion_guide.active_guide is not None
-        )
+        guide = context.scene.proportion_guide.active_guide
+        return guide is not None and not guide.locked
 
     def setup(self, context):
         self._handles = {}
