@@ -5,6 +5,8 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
 ### Added
 
 - *Circle* guides, in the *2D* buttons: a circle around the model that shows in the views you turn on,
