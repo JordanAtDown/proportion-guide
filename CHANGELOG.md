@@ -5,8 +5,6 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-06
-
 ### Added
 
 - *Target Object*: each guide is placed around an object, the active one when the guide is added or
