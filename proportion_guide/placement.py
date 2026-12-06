@@ -35,6 +35,13 @@ def object_matrix(obj, depsgraph):
 
 def frame(guide, guides, box):
     """Set the bounds and line length of a guide to frame a world-space box."""
+    # The target is remembered first: writing the guide dirties the depsgraph, and its next
+    # evaluation would have `follow_targets` move the guide again from the previous target's box.
+    if guide.target:
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        seen = object_box(guide.target, depsgraph)
+        if seen:
+            _remember(guide, object_matrix(guide.target, depsgraph), seen)
     # Older guides are lower in the list: each bar goes a step past theirs, not to hide them.
     position = next(i for i, other in enumerate(guides) if other.as_pointer() == guide.as_pointer())
     neighbors = sum(
@@ -46,10 +53,6 @@ def frame(guide, guides, box):
     if guide.kind != "LINE" and guide.bar != "NONE":
         low, high = geometry.stagger(guide.axis, low, high, guide.bar, neighbors)
     guide.extent_min, guide.extent_max = low, high
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    seen = object_box(guide.target, depsgraph)
-    if seen:
-        _remember(guide, object_matrix(guide.target, depsgraph), seen)
 
 
 def _remember(guide, matrix, box):

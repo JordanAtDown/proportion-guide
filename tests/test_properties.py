@@ -183,6 +183,18 @@ class GuideTest(unittest.TestCase):
         self.assertIsNone(guide.target)
         self.assert_vector((guide.start, guide.end), (0.0, 4.0))
 
+    def test_choosing_a_new_object_after_another_places_the_guide_around_it(self):
+        self.add_cube()
+        ops.guide_add(axis="HEIGHT", kind="THIRDS")
+        guide = self.settings.active_guide
+        bpy.ops.mesh.primitive_cube_add(size=2.0, location=(10.0, 0.0, 5.0), scale=(1.0, 1.0, 5.0))
+        guide.target = bpy.context.active_object  # spans x 9..11, y -1..1, z 0..10
+        self.assert_vector(guide.box_min, (9.0, -1.0, 0.0))
+        self.assert_vector(guide.box_max, (11.0, 1.0, 10.0))
+        self.assert_vector((guide.start, guide.end), (0.0, 10.0))
+        bpy.context.view_layer.update()
+        self.assert_vector(guide.box_max, (11.0, 1.0, 10.0))
+
     def test_changing_direction_places_the_guide_around_its_model_again(self):
         self.add_cube()
         ops.guide_add(axis="HEIGHT", kind="THIRDS")

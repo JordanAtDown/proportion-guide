@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The "Proportion Guide" tab of the 3D view sidebar."""
+"""The "Sculpt Guides" tab of the 3D view sidebar."""
 
 import bpy
 import bpy.utils.previews
@@ -56,7 +56,7 @@ class PROPORTIONGUIDE_UL_guides(bpy.types.UIList):
 class _SidebarPanel:
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "Proportion Guide"
+    bl_category = "Sculpt Guides"
 
 
 class PROPORTIONGUIDE_PT_guides(_SidebarPanel, bpy.types.Panel):
@@ -210,7 +210,7 @@ class PROPORTIONGUIDE_PT_appearance(_ActiveGuidePanel, bpy.types.Panel):
         column.prop(guide, "line_width")
         column.prop(guide, "opacity")
 
-        layout.label(text="Text of all guides:")
+        layout.separator()
         layout.prop(settings, "text_shadow")
         column = layout.column(align=True)
         column.prop(settings, "text_background")
