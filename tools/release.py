@@ -2,6 +2,7 @@
 
 release.py version            print the current version
 release.py notes [X.Y.Z]      print the changelog of a version, or of the unreleased changes
+                              (--max-length N --more TEXT: shortened to N characters, at an entry)
 release.py check-tag vX.Y.Z   fail unless the tag matches the manifest and has release notes
 release.py publish X.Y.Z      set the version, date the changelog, commit, tag and push
 """
@@ -54,6 +55,21 @@ def release_notes(name):
     if not _ENTRY.search(body):
         raise ReleaseError(f"the [{name}] section of {CHANGELOG} lists no change")
     return body
+
+
+def shorten(notes, max_length, more):
+    """Cut notes to `max_length` characters between two entries, and end them with `more`."""
+    if len(notes) <= max_length:
+        return notes
+    room = max_length - len(more) - 2
+    kept = []
+    for block in re.split(r"\n(?=[ \t]*[-*] |#{2,} )", notes):
+        if len("\n".join([*kept, block]).rstrip()) > room:
+            break
+        kept.append(block)
+    while kept and kept[-1].lstrip().startswith("#"):  # no heading left without its entries
+        kept.pop()
+    return "\n".join([*kept, ""]).rstrip() + ("\n\n" if kept else "") + more
 
 
 def date_changelog(version):
@@ -115,7 +131,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("version")
-    commands.add_parser("notes").add_argument("version", nargs="?", default=UNRELEASED)
+    notes = commands.add_parser("notes")
+    notes.add_argument("version", nargs="?", default=UNRELEASED)
+    notes.add_argument("--max-length", type=int)
+    notes.add_argument("--more", default="", help="ends the notes when they are shortened")
     commands.add_parser("check-tag").add_argument("tag")
     commands.add_parser("publish").add_argument("version")
     args = parser.parse_args(argv)
@@ -124,7 +143,10 @@ def main(argv=None):
         if args.command == "version":
             print(current_version())
         elif args.command == "notes":
-            print(release_notes(args.version))
+            text = release_notes(args.version)
+            if args.max_length:
+                text = shorten(text, args.max_length, args.more)
+            print(text)
         elif args.command == "check-tag":
             check_tag(args.tag)
         else:

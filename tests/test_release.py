@@ -66,6 +66,14 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(self.output.getvalue().strip(), "### Added\n\n- First change")
         self.assertEqual(self.call("notes"), 1)  # nothing left unreleased
 
+    def test_long_notes_are_cut_between_entries(self):
+        notes = "### Added\n\n- First entry\n  on two lines\n- Second entry\n\n### Fixed\n\n- Third"
+        self.assertEqual(release.shorten(notes, 500, "More"), notes)
+        cut = release.shorten(notes, 53, "More")
+        self.assertEqual(cut, "### Added\n\n- First entry\n  on two lines\n\nMore")
+        self.assertLessEqual(len(cut), 53)
+        self.assertEqual(release.shorten(notes, 20, "More"), "More")  # no room for an entry
+
     def test_release_without_changes_is_refused(self):
         self.assertEqual(self.call("publish", "0.1.0"), 0)
         head = run("rev-parse", "HEAD")

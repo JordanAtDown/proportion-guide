@@ -59,7 +59,9 @@ jobs:
             echo "::notice::BLENDER_EXTENSIONS_TOKEN is not set: nothing sent to extensions.blender.org"
             exit 0
           fi
-          notes="$(python3 -B tools/release.py notes "${GITHUB_REF_NAME#v}")"
+          # The API takes 1024 characters at most: the full notes are on the GitHub release.
+          notes="$(python3 -B tools/release.py notes "${GITHUB_REF_NAME#v}" --max-length 1024 \
+            --more "Full changelog: https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME")"
           curl --fail-with-body --silent --show-error \
             -H "Authorization: bearer $TOKEN" \
             -F "version_file=@$(ls dist/*.zip)" \
