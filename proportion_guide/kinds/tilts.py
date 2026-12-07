@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The tilted line: one line at an angle, to follow a slope of the face. Plain Python: no Blender
+"""The tilted line: one line at an angle, to follow a slope of the model. Plain Python: no Blender
 dependency.
 
 It lies in the plane facing each view it is shown in, like a circle. Its angle is counted on the
@@ -32,7 +32,7 @@ ANGLE_STEP = math.radians(5)  # the line turns by steps of this, unless Shift is
 class Tilt(PlaneMixin, FlatKind):
     id = "TILT"
     label = "Tilted Line"
-    description = "A line at an angle, to follow a slope of the face"
+    description = "A line at an angle, to follow a slope of the model"
     family = "tilt"
     uses_angle = True
     handle_help = {

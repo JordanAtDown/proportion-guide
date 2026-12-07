@@ -1,109 +1,108 @@
-# Contribuer à Sculpt Guides
+# Contributing to Sculpt Guides
 
-## Prérequis
+## Requirements
 
 - [uv](https://docs.astral.sh/uv/), `make`, `git`
-- Python 3.11 ou plus récent (`python3`), pour le script de release
-- Sous Linux, les bibliothèques système installées dans le workflow [CI](.github/workflows/ci.yml)
+- Python 3.11 or newer (`python3`), for the release script
+- On Linux, the system libraries installed by the [CI](.github/workflows/ci.yml) workflow
 
-Aucun Blender installé n'est nécessaire pour tester et construire l'extension.
+No installed Blender is needed to test and build the extension.
 
-## Démarrer
+## Getting started
 
 ```bash
-uv sync      # Ruff et autocomplétion de bpy dans l'éditeur
-make check   # lint, tests, build et anciennes versions
-make hooks   # lance `make check` avant chaque commit
+uv sync      # Ruff, and bpy completion in your editor
+make check   # lint, tests, build and older versions
+make hooks   # run `make check` before each commit
 ```
 
-Le hook [pre-commit](.githooks/pre-commit) refuse le commit si `make check` échoue (une vingtaine
-de secondes). Il vérifie les fichiers tels qu'ils sont sur le disque, y compris les changements non
-ajoutés au commit. Pour s'en passer une fois : `git commit --no-verify`.
+The [pre-commit](.githooks/pre-commit) hook rejects the commit if `make check` fails (about twenty
+seconds). It checks the files as they are on disk, including changes that are not staged. To skip it
+once: `git commit --no-verify`.
 
-Les tests et le build utilisent Blender sous forme de module Python (`bpy`), téléchargé par uv au
-premier lancement, en trois versions (350 à 430 Mo chacune) : 5.3 pour développer, 4.2 LTS, la
-plus ancienne de l'extension, et 3.6 LTS, la plus ancienne de l'add-on classique. PyPI ne propose
-plus cette dernière : elle vient de <https://download.blender.org/pypi/>.
+Tests and builds use Blender as a Python module (`bpy`), downloaded by uv on the first run, in three
+versions (350 to 430 MB each): 5.3 to develop, 4.2 LTS, the oldest one for the extension, and
+3.6 LTS, the oldest one for the legacy add-on. PyPI no longer offers the last one: it comes from
+<https://download.blender.org/pypi/>.
 
-## Commandes
+## Commands
 
-| Commande                      | Effet                                          |
-| ----------------------------- | ---------------------------------------------- |
-| `make check`                  | `ci` puis `compat-legacy`                      |
-| `make ci`                     | `lint`, `test`, `build`, `compat`, comme la CI |
-| `make lint`                   | Vérification du code avec Ruff                 |
-| `make format`                 | Corrections et formatage automatiques          |
-| `make hooks`                  | Active le hook pre-commit dans ce clone        |
-| `make test`                   | Tests                                          |
-| `make build`                  | Génère les deux zips dans `dist/`              |
-| `make compat`                 | Tests et zips sur Blender 4.2                  |
-| `make compat-legacy`          | Tests et zip classique sur Blender 3.6         |
-| `make install`                | Installe et active le zip dans votre Blender   |
-| `make notes`                  | Affiche les nouveautés de la prochaine release |
-| `make release VERSION=X.Y.Z`  | Publie une release GitHub                      |
-| `make clean`                  | Supprime les fichiers générés                  |
+| Command                      | Effect                                          |
+| ---------------------------- | ----------------------------------------------- |
+| `make check`                 | `ci`, then `compat-legacy`                      |
+| `make ci`                    | `lint`, `test`, `build`, `compat`, like the CI  |
+| `make lint`                  | Check the code with Ruff                        |
+| `make format`                | Fix lint and formatting                         |
+| `make hooks`                 | Enable the pre-commit hook in this clone        |
+| `make test`                  | Tests                                           |
+| `make build`                 | Build both zips into `dist/`                    |
+| `make compat`                | Tests and zips on Blender 4.2                   |
+| `make compat-legacy`         | Tests and legacy zip on Blender 3.6             |
+| `make install`               | Install and enable the zip in your Blender      |
+| `make notes`                 | Show what is new in the next release            |
+| `make release VERSION=X.Y.Z` | Publish a GitHub release                        |
+| `make clean`                 | Delete generated files                          |
 
-Lancer un seul test, en filtrant sur son nom :
+Run a single test, filtering on its name:
 
 ```bash
 uv run --isolated --no-project --python 3.13 --with bpy==5.3.0 python -B -m unittest discover -s tests -k test_refusals -v
 ```
 
-## Essayer dans Blender
+## Trying it in Blender
 
-`make install` modifie les préférences de votre Blender. La commande cherche `blender` dans le
-`PATH` ; sinon, indiquer son chemin dans un fichier `local.mk`, ignoré par git :
+`make install` changes the preferences of your Blender. It looks for `blender` in the `PATH`;
+otherwise, give its path in a `local.mk` file, which git ignores:
 
 ```make
-BLENDER := /chemin/vers/blender
+BLENDER := /path/to/blender
 ```
 
-Sous WSL, un `blender.exe` Windows convient : les chemins sont convertis automatiquement.
+Under WSL, a Windows `blender.exe` works: paths are converted automatically.
 
-## Les deux zips
+## The two zips
 
-Blender ne connaît les extensions que depuis la 4.2. `make build` produit donc :
+Blender only supports extensions since 4.2. `make build` therefore produces:
 
-| Zip                              | Blender      | Diffusion                      |
-| -------------------------------- | ------------ | ------------------------------ |
-| `sculpt-guides-X.Y.Z.zip`        | 4.2 et plus  | GitHub et extensions.blender.org |
-| `legacy-sculpt-guides-X.Y.Z.zip` | 3.6 à 4.1    | GitHub                         |
+| Zip                              | Blender       | Distribution                      |
+| -------------------------------- | ------------- | --------------------------------- |
+| `sculpt-guides-X.Y.Z.zip`        | 4.2 and newer | GitHub and extensions.blender.org |
+| `legacy-sculpt-guides-X.Y.Z.zip` | 3.6 to 4.1    | GitHub                            |
 
-Le second est un add-on classique, construit par `tools/legacy_zip.py` à partir des mêmes sources :
-il y ajoute le `bl_info`, qui n'a pas sa place dans les sources de l'extension. Le code doit donc
-rester compatible avec Python 3.10 et l'API de Blender 3.6.
+The second one is a legacy add-on, built by `tools/legacy_zip.py` from the same sources: it adds the
+`bl_info`, which does not belong in the sources of the extension. The code must therefore stay
+compatible with Python 3.10 and the Blender 3.6 API.
 
-La CI ne teste pas la 3.6 : `download.blender.org` refuse les machines de GitHub. Seul
-`make check`, lancé aussi par `make release`, le fait.
+The CI does not test 3.6: `download.blender.org` rejects GitHub's machines. Only `make check`, which
+`make release` also runs, does.
 
-Le module `bpy` 4.2 plante à la fermeture de Python, après les tests : `make compat` les lance par
-`tools/exit_early.py`, qui quitte avant, en gardant leur résultat.
+The `bpy` 4.2 module crashes as Python exits, after the tests: `make compat` runs them through
+`tools/exit_early.py`, which quits before that and keeps their result.
 
-## Organisation du dépôt
+## Repository layout
 
-| Dossier              | Contenu                                 |
-| -------------------- | --------------------------------------- |
-| `proportion_guide/`  | Code de l'extension, seul contenu des zips |
-| `docs/`              | Architecture et types de guides         |
-| `tests/`             | Tests                                   |
-| `tools/`             | Build, contrôle du paquet et release    |
-| `marketplace/`       | Texte et images de la fiche Blender     |
-| `.github/workflows/` | CI et release                           |
+| Folder               | Contents                                          |
+| -------------------- | ------------------------------------------------- |
+| `proportion_guide/`  | Extension code, the only content of the zips      |
+| `docs/`              | Architecture and kinds of guides                  |
+| `tests/`             | Tests                                             |
+| `tools/`             | Build, package check and release                  |
+| `marketplace/`       | Text and images of the Blender listing            |
+| `.github/workflows/` | CI and release                                    |
 
 ## Conventions
 
-- Dans `proportion_guide/`, utiliser des imports relatifs : Blender charge l'extension installée
-  sous un autre nom de paquet.
-- README, journal des changements, code, commentaires et interface Blender en anglais ; ce guide
-  et `docs/` en français.
-- Le code est rangé en `core/` et `kinds/` (sans `bpy`, testés sans fenêtre) et `ui/` : voir
-  [docs/architecture.md](docs/architecture.md). Pour ajouter un type de guide, suivre
+- In `proportion_guide/`, use relative imports: Blender loads the installed extension under another
+  package name.
+- Documentation, code, comments and Blender UI are in English.
+- The code is split into `core/` and `kinds/` (no `bpy`, tested without a window) and `ui/`: see
+  [docs/architecture.md](docs/architecture.md). To add a kind of guide, follow
   [docs/guide-kinds.md](docs/guide-kinds.md).
 
-## Noter les changements
+## Recording changes
 
-Tout changement visible par les utilisateurs ajoute une ligne dans [CHANGELOG.md](CHANGELOG.md),
-sous « Unreleased », en anglais, dans le même commit :
+Any change visible to users adds a line to [CHANGELOG.md](CHANGELOG.md), under "Unreleased", in the
+same commit:
 
 ```markdown
 ## [Unreleased]
@@ -113,63 +112,62 @@ sous « Unreleased », en anglais, dans le même commit :
 - Description of the change, from the user's point of view.
 ```
 
-Rubriques : `Added`, `Changed`, `Fixed`, `Removed`.
+Headings: `Added`, `Changed`, `Fixed`, `Removed`.
 
-## Publier une version
+## Publishing a version
 
-Les versions suivent le format `X.Y.Z` : `X` pour une rupture de compatibilité, `Y` pour une
-nouveauté, `Z` pour une correction.
+Versions follow the `X.Y.Z` format: `X` for a breaking change, `Y` for a new feature, `Z` for a fix.
 
-Depuis `main`, à jour et sans modification en attente :
+From `main`, up to date and with no pending changes:
 
 ```bash
-make notes                   # relire le texte de la release
+make notes                   # proofread the release text
 make release VERSION=X.Y.Z
 ```
 
-`make release` :
+`make release`:
 
-1. lance `make check` ;
-2. écrit la version dans `proportion_guide/blender_manifest.toml` ;
-3. classe la section « Unreleased » sous ce numéro, avec la date, et en ouvre une nouvelle ;
-4. crée un commit et le tag `vX.Y.Z`, puis les pousse.
+1. runs `make check`;
+2. writes the version into `proportion_guide/blender_manifest.toml`;
+3. files the "Unreleased" section under that number, with the date, and opens a new one;
+4. creates a commit and the `vX.Y.Z` tag, then pushes them.
 
-Le tag déclenche le workflow [Release](.github/workflows/release.yml), qui refait les
-vérifications et crée la release GitHub avec les deux zips, la section du journal et les notes générées
-par GitHub. Il envoie ensuite la version sur extensions.blender.org, si le dépôt a un jeton
-(voir ci-dessous).
+The tag triggers the [Release](.github/workflows/release.yml) workflow, which runs the checks again
+and creates the GitHub release with both zips, the changelog section and the notes generated by
+GitHub. It then sends the version to extensions.blender.org, if the repository has a token (see
+below).
 
-La publication est refusée si la section « Unreleased » est vide, si le tag existe déjà ou si la
-version est antérieure à la version actuelle.
+Publishing is refused if the "Unreleased" section is empty, if the tag already exists or if the
+version is older than the current one.
 
-## Marketplace Blender (extensions.blender.org)
+## Blender marketplace (extensions.blender.org)
 
-### Première publication, à la main
+### First publication, by hand
 
-La fiche se crée sur le site, avec un compte Blender ID :
+The listing is created on the website, with a Blender ID account:
 
-1. envoyer sur <https://extensions.blender.org/> le zip `sculpt-guides-*` de la dernière release
-   GitHub ;
-2. compléter la fiche avec le contenu de [`marketplace/`](marketplace/) : la description, l'icône,
-   l'image de mise en avant, les captures et la vidéo ;
-3. soumettre et attendre la validation des modérateurs.
+1. upload to <https://extensions.blender.org/> the `sculpt-guides-*` zip of the latest GitHub
+   release;
+2. fill in the listing with the contents of [`marketplace/`](marketplace/): the description, the
+   icon, the featured image, the screenshots and the video;
+3. submit it and wait for the moderators to approve it.
 
-Relire avant cela les [conditions d'utilisation](https://extensions.blender.org/terms-of-service/).
+Before that, read the [terms of service](https://extensions.blender.org/terms-of-service/).
 
-### Versions suivantes, automatiques
+### Later versions, automatic
 
-Une fois l'extension validée, créer un jeton d'API depuis son compte sur extensions.blender.org,
-puis l'enregistrer comme secret du dépôt (la commande le demande sans l'afficher) :
+Once the extension is approved, create an API token from your account on extensions.blender.org,
+then save it as a repository secret (the command asks for it without showing it):
 
 ```bash
 gh secret set BLENDER_EXTENSIONS_TOKEN
 ```
 
-Chaque `make release` envoie alors aussi la version sur la marketplace, avec la section du journal
-comme notes. Sans ce secret, cette étape ne fait rien. Voir la
-[documentation CI/CD](https://developer.blender.org/docs/features/extensions/ci_cd/) de Blender.
+Each `make release` then also sends the version to the marketplace, with the changelog section as
+its notes. Without this secret, that step does nothing. See Blender's
+[CI/CD documentation](https://developer.blender.org/docs/features/extensions/ci_cd/).
 
-## En cas d'échec du workflow
+## If the workflow fails
 
-- Incident passager : relancer le workflow depuis l'onglet *Actions*.
-- Erreur dans le code : corriger et publier la version suivante, sans déplacer le tag.
+- Temporary incident: run the workflow again from the *Actions* tab.
+- Error in the code: fix it and publish the next version, without moving the tag.

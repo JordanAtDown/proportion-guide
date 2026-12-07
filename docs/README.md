@@ -1,19 +1,20 @@
-# Documentation développeur
+# Developer documentation
 
-Ces documents décrivent comment Sculpt Guides est construit. Ils sont écrits pour les
-contributeurs et pour les agents : lisez celui qui correspond à votre tâche avant de modifier le code.
+These documents explain how Sculpt Guides is built. They are for contributors and for agents: read the
+one that matches your task before you change the code.
 
-| Document                           | À lire pour                                                              |
-| ---------------------------------- | ------------------------------------------------------------------------ |
-| [architecture.md](architecture.md) | Comprendre les dossiers, le sens des dépendances et le chemin d'un guide |
-| [guide-kinds.md](guide-kinds.md)   | Comprendre les types de guides (formes) et en ajouter un                 |
+| Document                           | Read it to                                                     |
+| ---------------------------------- | -------------------------------------------------------------- |
+| [architecture.md](architecture.md) | Understand the folders, who uses what, and the life of a guide |
+| [guide-kinds.md](guide-kinds.md)   | Understand the kinds of guides (shapes) and add a new one      |
 
-Autres documents du dépôt : [CONTRIBUTING.md](../CONTRIBUTING.md) (outillage, release),
-[CLAUDE.md](../CLAUDE.md) (règles de travail pour les agents), [CHANGELOG.md](../CHANGELOG.md).
+Other documents: [CONTRIBUTING.md](../CONTRIBUTING.md) (tools, release),
+[CLAUDE.md](../CLAUDE.md) (working rules for agents), [CHANGELOG.md](../CHANGELOG.md).
 
-## Tenir la documentation à jour
+## Keeping the documentation up to date
 
-- Un changement de structure (dossier, dépendance, contrat d'une classe de base) met à jour le document
-  correspondant dans le même commit.
-- Les documents expliquent le *pourquoi* et le contrat ; le détail du code reste dans les docstrings
-  (par exemple `proportion_guide/kinds/base.py`). Ne pas recopier le code ici : il vieillit.
+- If the structure changes (a folder, a dependency, the contract of a base class), update the matching
+  document in the same commit.
+- Documents explain the *why* and the contract. Details of the code stay in the docstrings (for
+  example `proportion_guide/kinds/base.py`). Do not copy code here: it gets out of date.
+- Write in simple English, with short sentences.

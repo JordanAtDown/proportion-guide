@@ -12,16 +12,16 @@ paths:
   - "tests/test_spheres.py"
 ---
 
-# Types de guides
+# Kinds of guides
 
-Avant de modifier ces fichiers, lire `docs/guide-kinds.md` (contrat, types existants, comment en ajouter
-un) et `docs/architecture.md` (dossiers, sens des dépendances).
+Before changing these files, read `docs/guide-kinds.md` (the contract, the existing kinds, how to add
+one) and `docs/architecture.md` (folders, who uses what).
 
-- Ne jamais comparer `guide.kind` à une chaîne hors de `proportion_guide/kinds/` : lire une capacité de
-  `kinds.of(guide)` (`uses_bar`, `uses_views`, …) ou appeler une de ses méthodes. Une capacité nouvelle
-  s'ajoute à `GuideKind`, faux par défaut.
-- `core/` et `kinds/` n'importent pas `bpy` ; `kinds/` n'importe ni `properties` ni `ui`.
-- L'ordre des imports de `kinds/__init__.py` est l'ordre de l'enum `kind` stocké dans les fichiers :
-  ajouter à la fin, ne jamais réordonner ni changer un `id`.
-- Un type ajouté ou changé met à jour `docs/guide-kinds.md`, `tests/test_kinds.py` et le pictogramme
-  `kind.<ID>` dans le même commit.
+- Never compare `guide.kind` to a string outside `proportion_guide/kinds/`: read a capability of
+  `kinds.of(guide)` (`uses_bar`, `uses_views`...) or call one of its methods. A new capability goes in
+  `GuideKind`, false by default.
+- `core/` and `kinds/` do not import `bpy`; `kinds/` imports neither `properties` nor `ui`.
+- The order of the imports in `kinds/__init__.py` is the order of the `kind` enum saved in files: add
+  at the end, never reorder and never change an `id`.
+- A new kind updates `docs/guide-kinds.md`, `tests/test_kinds.py` and the `kind.<ID>` icon in the same
+  commit. Details of a kind are documented in its docstrings, not in `docs/`.

@@ -1,13 +1,18 @@
 # Sculpt Guides
 
-[![CI](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml/badge.svg)](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml)
+<img src="marketplace/icon.png" alt="Sculpt Guides logo" width="128">
 
-A Blender extension that draws sculpt guides over the 3D view, for sculpting a head.
+[![CI](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml/badge.svg)](https://github.com/JordanAtDown/proportion-guide/actions/workflows/ci.yml)
+[![Blender Extensions: awaiting review](https://img.shields.io/badge/Blender_Extensions-awaiting_review-orange?logo=blender&logoColor=white)](https://extensions.blender.org/approval-queue/proportion-guide/#about)
+
+A Blender extension that draws sculpt guides over the 3D view, for sculpting an object.
 
 A guide is a line, a division into equal parts between two bounds, a circle, a cross, a tilted line, a sphere (which stretches into an ellipsoid), or a cube.
 Guides stack like layers, each with its own color, and are adjusted with the mouse right on the model. They show in
-the views facing the head, and can persist while you turn around it, without adding anything to the
+the views facing the object, and can persist while you turn around it, without adding anything to the
 scene.
+
+![Adding line guides on a cube, adjusting them with their handles, then turning the view](marketplace/demo.gif)
 
 ## Requirements
 
@@ -36,7 +41,7 @@ To update the extension, install the zip of the new version the same way.
 
 ## Getting started
 
-1. Select the head and switch to the front view (`Numpad 1`).
+1. Select the object and switch to the front view (`Numpad 1`).
 2. Open the sidebar of the 3D view (`N`), *Sculpt Guides* tab, and add a guide.
 3. Adjust it with its handles; close its padlock in the list to go back to sculpting.
 
@@ -49,7 +54,7 @@ See the [changelog](CHANGELOG.md) or the
 
 ## Contributing
 
-Setup, tests and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md) (in French).
+Setup, tests and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
