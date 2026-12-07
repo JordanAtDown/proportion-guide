@@ -22,11 +22,13 @@ commit. `.claude/rules/guide-kinds.md` repeats the essentials when you touch the
 ## Commands
 
 ```bash
-make check     # lint + test + build + compat, exactly what CI runs: run it before calling a change done
+make check     # ci + compat-legacy: run it before calling a change done
+make ci        # lint + test + build + compat, exactly what CI runs
 make format    # fix lint and formatting
 make test
 make build     # validate, both zips into dist/, import-check the extension one
-make compat    # tests and zip imports on 4.2 and 3.6, the oldest of each zip
+make compat    # tests and zip imports on 4.2
+make compat-legacy  # tests and legacy zip on 3.6, local only: GitHub cannot download that bpy
 make notes     # preview the notes of the next release
 ```
 

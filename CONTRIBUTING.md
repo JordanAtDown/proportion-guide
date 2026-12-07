@@ -12,7 +12,7 @@ Aucun Blender installé n'est nécessaire pour tester et construire l'extension.
 
 ```bash
 uv sync      # Ruff et autocomplétion de bpy dans l'éditeur
-make check   # lint, tests et build
+make check   # lint, tests, build et anciennes versions
 ```
 
 Les tests et le build utilisent Blender sous forme de module Python (`bpy`), téléchargé par uv au
@@ -24,12 +24,14 @@ plus cette dernière : elle vient de <https://download.blender.org/pypi/>.
 
 | Commande                      | Effet                                          |
 | ----------------------------- | ---------------------------------------------- |
-| `make check`                  | `lint`, `test`, `build`, `compat`, comme la CI |
+| `make check`                  | `ci` puis `compat-legacy`                      |
+| `make ci`                     | `lint`, `test`, `build`, `compat`, comme la CI |
 | `make lint`                   | Vérification du code avec Ruff                 |
 | `make format`                 | Corrections et formatage automatiques          |
 | `make test`                   | Tests                                          |
 | `make build`                  | Génère les deux zips dans `dist/`              |
-| `make compat`                 | Tests et zips sur les plus anciens Blender     |
+| `make compat`                 | Tests et zips sur Blender 4.2                  |
+| `make compat-legacy`          | Tests et zip classique sur Blender 3.6         |
 | `make install`                | Installe et active le zip dans votre Blender   |
 | `make notes`                  | Affiche les nouveautés de la prochaine release |
 | `make release VERSION=X.Y.Z`  | Publie une release GitHub                      |
@@ -64,6 +66,9 @@ Blender ne connaît les extensions que depuis la 4.2. `make build` produit donc 
 Le second est un add-on classique, construit par `tools/legacy_zip.py` à partir des mêmes sources :
 il y ajoute le `bl_info`, qui n'a pas sa place dans les sources de l'extension. Le code doit donc
 rester compatible avec Python 3.10 et l'API de Blender 3.6.
+
+La CI ne teste pas la 3.6 : `download.blender.org` refuse les machines de GitHub. Seul
+`make check`, lancé aussi par `make release`, le fait.
 
 Le module `bpy` 4.2 plante à la fermeture de Python, après les tests : `make compat` les lance par
 `tools/exit_early.py`, qui quitte avant, en gardant leur résultat.

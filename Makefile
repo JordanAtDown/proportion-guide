@@ -29,9 +29,13 @@ else
 path = '$(abspath $(1))'
 endif
 
-.PHONY: check lint format test validate build compat install notes release clean
+.PHONY: check ci lint format test validate build compat compat-legacy install notes release clean
 
-check: lint test build compat
+# Everything, as run before a release.
+check: ci compat-legacy
+
+# What GitHub runs: all but 3.6, whose `bpy` download.blender.org refuses to its machines.
+ci: lint test build compat
 
 lint:
 	uv run ruff check .
@@ -54,10 +58,14 @@ build: validate
 	$(BPY) tools/check_package.py $(ZIP)
 	$(BPY) tools/legacy_zip.py $(LEGACY_ZIP)
 
-# The same tests, and the zips just built, on the oldest Blender of each.
+# The same tests, and the zips just built, on the oldest Blender of the extension.
 compat: build
 	$(MIN_BPY) tools/exit_early.py -m unittest discover -s tests -v
 	$(MIN_BPY) tools/exit_early.py tools/check_package.py $(ZIP)
+	$(MIN_BPY) tools/exit_early.py tools/check_package.py $(LEGACY_ZIP)
+
+# And on the oldest Blender of the legacy add-on.
+compat-legacy: build
 	$(LEGACY_BPY) -m unittest discover -s tests -v
 	$(LEGACY_BPY) tools/check_package.py $(LEGACY_ZIP)
 
