@@ -5,6 +5,23 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+### Changed
+
+- The *2D* guides are added from a single row of buttons.
+- *Cross* and *Tilted Line* guides are replaced by one *Line* guide, the first of those buttons. It
+  has one line, or up to four with its *Line* setting: the second crosses the first square, then two
+  come at 45° on each side. A new grip at the end of the first line turns and stretches the whole
+  guide, and another sets the length of the other lines alone. The *Angle* field is gone from the
+  panel: the angle is written beside the grip while the guide is unlocked. Crosses and tilted lines
+  of older files keep their shape, without the angle while locked.
+- On a cross, the grip at the end of the first line now turns the guide too, by steps of 5°, and no
+  longer snaps to the other guides.
+
+### Removed
+
+- The button adding a single horizontal or vertical line: use the *Line* guide, turned as you like.
+  Such lines in existing files still work as before.
+
 ## [1.5.0] - 2026-12-07
 
 ### Added

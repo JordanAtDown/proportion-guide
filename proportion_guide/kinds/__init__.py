@@ -23,12 +23,12 @@ from .base import (  # noqa: F401
     Text,
     VolumeKind,
     all_kinds,
+    buttons,
     by_dimension,
     describe_handle,
     get,
     handle_keys,
     of,
     register,
-    rows,
     sight_of_region,
 )

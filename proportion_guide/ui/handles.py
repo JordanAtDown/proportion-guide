@@ -28,6 +28,7 @@ GRIPS = {
     "recenter": (18.0, 18.0, 6.0),
     "back": (18.0, 18.0, 6.0),
     "size": (22.0, 22.0, 11.0),
+    "turn": (28.0, 28.0, 14.0),
 }
 FLIP_OFFSET = 28.0  # from the grip in the middle of the bar, along the bar
 RECENTER_OFFSET = 30.0  # from the grip it sits beside
@@ -59,7 +60,7 @@ GRIP_OF = {
     "CENTER": "bar",
     "RADIUS": "end",
     "TOP": "end",
-    "TILT": "end",
+    "TILT": "turn",
     "WIDTH": "end",
     "DEPTH": "end",
     "HEIGHT": "end",
@@ -242,6 +243,17 @@ def _sign(grip, center, upright, growth):
         return (axis[0] * way, axis[1] * way)
 
     segments = []
+    if grip == "turn":  # a double arrow to stretch, inside a circular one to turn
+        segments.append((at(-4.2), at(4.2)))
+        for way in (1, -1):
+            segments += screen.chevron(at(4.2 * way), toward(along, way), 2.2 * growth)
+        angles = (math.radians(angle) for angle in range(150, -151, -20))
+        ring = [at(7.8 * math.cos(a), 7.8 * math.sin(a)) for a in angles]
+        segments += list(zip(ring, ring[1:], strict=False))
+        before, tip = ring[-2], ring[-1]
+        length = math.dist(before, tip)
+        heading = tuple((b - a) / length for a, b in zip(before, tip, strict=True))
+        return segments + screen.chevron(tip, heading, 2.8 * growth)
     if grip == "size":  # two arrows on the diagonal, the way a whole volume grows
         for way in (1, -1):
             tip = at(5.0 * way, 5.0 * way)

@@ -20,7 +20,7 @@ from bpy.props import (
 )
 
 from . import kinds, placement
-from .kinds import lines, rounds, spheres
+from .kinds import lines, pivots, rounds, spheres
 
 AXES = (
     ("HEIGHT", "Horizontal", "Horizontal lines: of the height, or of the depth seen from above"),
@@ -149,6 +149,17 @@ def _label():
     )
 
 
+def _line_count(default):
+    return IntProperty(
+        name="Line",
+        description="Lines through the center: the main one, one square to it, then two at 45°",
+        default=default,
+        min=1,
+        max=pivots.MAX_LINES,
+        update=redraw_views,
+    )
+
+
 class ProportionGuideGuide(bpy.types.PropertyGroup):
     name: StringProperty(name="Name", default="Guide", update=redraw_views)
     color: FloatVectorProperty(
@@ -258,13 +269,16 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
     )
     angle: FloatProperty(
         name="Angle",
-        description="How far the tilted line is turned from the horizontal, counter-clockwise",
+        description="How far the lines are turned from the horizontal, counter-clockwise",
         subtype="ANGLE",
         default=0.0,
         min=-math.pi,
         max=math.pi,
         update=redraw_views,
     )
+    line_count: _line_count(1)
+    # Crosses of older files, which saved no count, have two.
+    cross_line_count: _line_count(2)
     inner: EnumProperty(
         name="Inside",
         description="The lines inside a circle",

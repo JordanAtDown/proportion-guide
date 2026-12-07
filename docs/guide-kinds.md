@@ -19,8 +19,9 @@ classDiagram
     LineKind <|-- Thirds
     LineKind <|-- Custom
     FlatKind <|-- Circle
-    FlatKind <|-- Cross
-    FlatKind <|-- Tilt
+    FlatKind <|-- PivotKind : lines through a center
+    PivotKind <|-- Tilt
+    PivotKind <|-- Cross
     VolumeKind <|-- Sphere
     VolumeKind <|-- Cube
 ```
@@ -30,7 +31,7 @@ Kinds also share code through mixins:
 | Mixin             | What it gives                         | Used by                   |
 | ----------------- | ------------------------------------- | ------------------------- |
 | `CenteredMixin`   | a center and a size: place and follow | all except lines          |
-| `PlaneMixin`      | lies in the plane of the view         | `Circle`, `Cross`, `Tilt` |
+| `PlaneMixin`      | lies in the plane of the view         | `Circle`, `PivotKind`     |
 | `ThreeSizesMixin` | width, depth, height and their grips  | `Sphere`, `Cube`          |
 | `MedianMixin`     | horizontal cuts                       | `Sphere`, `Cube`          |
 | `SidesMixin`      | sides cut off (Loomis method)         | `Sphere`                  |
@@ -49,9 +50,13 @@ Kinds also share code through mixins:
 | sets up the interface | `uses_*` capabilities, false by default                  |
 
 - **Family**: kinds of the same family save their guides the same way, so a guide can change from one
-  to the other (the four line kinds).
+  to the other (the divisions).
+- **Buttons**: each dimension has one row. `addable` says if a kind has a button in it,
+  and `first_button` puts it first. A `retired` kind is only kept for the guides of existing files:
+  other kinds cannot turn into it.
 - **Capabilities**: the panel and the operators read them (`uses_bar`, `uses_views`...) instead of
   testing the kind.
+  `lines_field` names the setting that counts the lines through a center.
 - **Declared behaviors**: you only declare them, and `ui/` does the rest.
   - `axis_handles`: handles you can drag along X, Y or Z.
   - `snapped_handles`: handles that move in steps (hold Shift to move freely).

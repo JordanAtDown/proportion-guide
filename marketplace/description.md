@@ -5,10 +5,10 @@ They are easy to read at a glance, and you adjust them right in the view.
 
 ## Features
 
-- **Lines and divisions**: a single line, a half, thirds, or up to six equal parts, horizontal or
-  vertical. Move a bound and the lines in between follow. Name each line.
-- **Circles, crosses and tilted lines**: concentric rings or lines across a circle, a cross with its
-  own width and height, and a line at any angle, with the angle written beside it.
+- **Divisions**: a half, thirds, or up to six equal parts, horizontal or vertical. Move a bound and
+  the lines in between follow. Name each line.
+- **Lines and circles**: a line at any angle, its angle written while you turn it, crossed if you like
+  by up to three others, square or at 45°; circles with concentric rings or lines across.
 - **Spheres and cubes**: volumes seen from every direction, cut by named medians. Stretch the sphere
   into an ellipsoid, or cut its sides off as in the Loomis method.
 - **Center in one click**: a grip in the view puts a guide back on its model.

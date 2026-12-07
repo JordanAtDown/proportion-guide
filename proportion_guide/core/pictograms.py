@@ -113,8 +113,14 @@ _KINDS = {
         _box(7.0, 3.0, 9.0, 13.0, DIM),
         _box(4.0, 7.0, 12.0, 9.0, LIGHT),
     ],
-    # A line over a flat one: how far it is turned.
-    "TILT": [_box(1.5, 7.0, 14.5, 9.0, DIM), _bar((8, 8), 15.0, 2.2, math.radians(30), LIGHT)],
+    # A bold slanted line over a grey cross, in the dotted square of the cross: a line at any angle,
+    # which others can cross.
+    "TILT": [
+        *_dotted_square(1.0, 15.0, 1.2, 2.0, 4, DIM),
+        _box(7.4, 3.2, 8.6, 12.8, DIM),
+        _box(3.2, 7.4, 12.8, 8.6, DIM),
+        _bar((8, 8), 12.5, 2.4, math.radians(45), LIGHT),
+    ],
     "SPHERE": _sphere(_ring((8, 8), 6.2, 1.1, LIGHT, (0.4, 1.0))),
     "CUBE": _cube(),
 }

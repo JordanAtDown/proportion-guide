@@ -348,11 +348,16 @@ class GuideTest(unittest.TestCase):
         guide.half_size = [0.0, 0.0, 0.0]
         self.assertTrue(all(size > 0 for size in guide.half_size))
 
-    def test_a_tilted_line_is_a_flat_guide_with_an_angle(self):
+    def test_a_line_is_a_flat_guide_with_up_to_four_lines(self):
         self.add_cube()
         ops.guide_add(kind="TILT")
         guide = self.settings.active_guide
-        self.assertEqual((guide.name, guide.kind, guide.angle), ("Tilted Line", "TILT", 0.0))
+        self.assertEqual((guide.name, guide.kind, guide.angle), ("Line", "TILT", 0.0))
+        self.assertEqual((guide.line_count, guide.cross_line_count), (1, 2))
+        guide.line_count = 9
+        self.assertEqual(guide.line_count, 4)
+        guide.line_count = 0
+        self.assertEqual(guide.line_count, 1)
         self.assert_vector(guide.center, (1.0, 0.0, 2.0))
         self.assertTrue(guide.free_view and guide.show_front)
         self.assertFalse(ops.guide_direction.poll() or ops.guide_bar.poll())
@@ -364,7 +369,7 @@ class GuideTest(unittest.TestCase):
         self.add_cube()
         ops.guide_add(kind="CROSS")
         guide = self.settings.active_guide
-        self.assertEqual((guide.name, guide.kind), ("Cross", "CROSS"))
+        self.assertEqual((guide.name, guide.kind, guide.cross_line_count), ("Line", "CROSS", 2))
         self.assertAlmostEqual(guide.radius, guide.radius_up)
         self.assert_vector(guide.center, (1.0, 0.0, 2.0))
         self.assertTrue(guide.free_view and guide.show_front)

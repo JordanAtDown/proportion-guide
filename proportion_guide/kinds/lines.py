@@ -4,7 +4,8 @@ dependency.
 
 A guide cuts the span between two bounds into equal parts, and draws a line at each cut and at both
 bounds. A bar can join those lines at one of their ends. A guide of the kind "LINE" is a single
-line, at its start.
+line, at its start: it is only kept for existing files, the single line added now being that of
+`tilts.py`.
 
 The lines of a guide are horizontal or vertical in every view, and divide what the view shows:
 horizontal ones the height, or the depth seen from above; vertical ones the width, or the depth seen
@@ -467,8 +468,10 @@ class LineKind(FlatKind):
 class SingleLine(LineKind):
     id = "LINE"
     label = "Line"
-    description = "A single line"
+    description = "A single horizontal or vertical line"
     fixed_parts = 0
+    addable = False
+    retired = True
 
 
 @register

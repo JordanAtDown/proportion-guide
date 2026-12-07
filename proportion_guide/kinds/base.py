@@ -9,7 +9,9 @@ guide is: it reads the capabilities below, and calls the methods.
     ├── FlatKind          2D guides, lying in a plane facing one of the six views
     │   ├── LineKind      lines, and divisions between two bounds        (lines.py)
     │   ├── Circle                                                       (rounds.py)
-    │   └── Tilt                                                         (tilts.py)
+    │   └── PivotKind     "Line": lines through a center                 (pivots.py)
+    │       ├── Tilt      as added                                       (tilts.py)
+    │       └── Cross     the crosses of older files                     (crosses.py)
     └── VolumeKind        volumes, seen alike from every direction
         ├── Sphere                                                       (spheres.py)
         └── Cube                                                         (cubes.py)
@@ -134,6 +136,12 @@ class GuideKind(ABC):
     dimension: Dimension
     # Kinds of one family can be turned into each other: they store their guides the same way.
     family: str
+    # Whether the sidebar has a button to add it, and whether that button leads those of its
+    # dimension.
+    addable = True
+    first_button = False
+    # Kept for the guides of existing files: the others of its family cannot be turned into it.
+    retired = False
 
     # What the sidebar offers, and the operators accept, for a guide of this kind.
     uses_views = False  # where it is shown, and whether it persists in free views
@@ -141,13 +149,14 @@ class GuideKind(ABC):
     uses_bar = False  # a bar joining its lines
     uses_parts = False  # a count of equal parts chosen by the user
     uses_rings = False  # a count of concentric rings chosen by the user
-    uses_angle = False  # an angle chosen by the user
     uses_inner = False  # lines inside it, chosen among a few: none, half, thirds or a cross
     uses_median = False  # medians cutting it in slices, none, half, thirds or a chosen count
     uses_shape = False  # a shape chosen between a sphere and an ellipsoid
     uses_sides = False  # its sides cut off by two planes, as in the method of Loomis
     uses_back = False  # a far side, which can be faded
     uses_anchors = False  # its handles catch on the anchors of the other guides
+    # The setting counting its lines through a center, chosen by the user: "" without any.
+    lines_field = ""
     # The volume drawn on the button that fades it: "ball" or "box".
     back_sign = ""
 
@@ -171,7 +180,11 @@ class GuideKind(ABC):
 
     def siblings(self):
         """The kinds a guide of this kind can be turned into, itself included."""
-        return [kind for kind in all_kinds() if kind.family == self.family]
+        return [
+            kind
+            for kind in all_kinds()
+            if kind.family == self.family and (kind is self or not kind.retired)
+        ]
 
     def default_name(self, axis_label):
         """The name a new guide gets, before it is made unique."""
@@ -370,24 +383,11 @@ def by_dimension():
     ]
 
 
-def families_of(dimension):
-    """The kinds of a dimension grouped by family, in order of appearance: [[kind, ...], ...]."""
-    groups = {}
-    for kind in all_kinds():
-        if kind.dimension is dimension:
-            groups.setdefault(kind.family, []).append(kind)
-    return list(groups.values())
-
-
-def rows(dimension):
-    """The kinds of a dimension as the rows of buttons to add them: [[kind, ...], ...].
-
-    A family of several kinds makes a row; those alone in theirs share one.
-    """
-    families = families_of(dimension)
-    rows = [family for family in families if len(family) > 1]
-    alone = [family[0] for family in families if len(family) == 1]
-    return rows + ([alone] if alone else [])
+def buttons(dimension):
+    """The kinds of a dimension that have a button to add them, in the order of the buttons: that of
+    registration, after those that lead."""
+    kinds = [kind for kind in all_kinds() if kind.dimension is dimension and kind.addable]
+    return sorted(kinds, key=lambda kind: not kind.first_button)
 
 
 def handle_keys():

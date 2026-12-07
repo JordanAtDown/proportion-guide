@@ -32,6 +32,10 @@ def guide(**values):
         center=[1.0, 2.0, 3.0],
         radius=2.0,
         radius_up=1.5,
+        angle=0.0,
+        line_count=1,
+        cross_line_count=2,
+        locked=True,
         parts=4,
         rings=1,
         median="NONE",
@@ -169,9 +173,15 @@ class CrossTest(unittest.TestCase):
     sight = Sight("FRONT", (0, -1, 0), None)
 
     def test_it_is_two_lines_across_and_up_the_screen(self):
+        # As crosses of older files were drawn: they have no angle, nor a count of segments.
         across, up = self.kind.drawing(guide(kind="CROSS"), self.sight).segments
-        self.assertEqual((across.start, across.end), ((-1.0, 2.0, 3.0), (3.0, 2.0, 3.0)))
-        self.assertEqual((up.start, up.end), ((1.0, 2.0, 1.5), (1.0, 2.0, 4.5)))
+        self.assert_points((across.start, across.end), ((-1.0, 2.0, 3.0), (3.0, 2.0, 3.0)))
+        self.assert_points((up.start, up.end), ((1.0, 2.0, 1.5), (1.0, 2.0, 4.5)))
+
+    def assert_points(self, found, wanted):
+        for point, other in zip(found, wanted, strict=True):
+            for value, expected in zip(point, other, strict=True):
+                self.assertAlmostEqual(value, expected)
 
     def test_it_is_shown_in_the_views_it_is_turned_on_for(self):
         self.assertEqual(self.kind.sight(guide(kind="CROSS"), (0, -1, 0), None).side, "FRONT")
@@ -180,13 +190,13 @@ class CrossTest(unittest.TestCase):
     def test_each_arm_has_its_own_grip_and_length(self):
         target = guide(kind="CROSS")
         handles = self.kind.handles(target, self.sight)
-        self.assertEqual(handles["RADIUS"], (3.0, 2.0, 3.0))
-        self.assertEqual(handles["TOP"], (1.0, 2.0, 4.5))
+        self.assert_points((handles["TILT"], handles["TOP"]), ((3.0, 2.0, 3.0), (1.0, 2.0, 4.5)))
         saved = self.kind.snapshot(target)
-        self.kind.drag(target, self.sight, "RADIUS", saved, (1.0, 7.0, 4.0))
-        self.assertEqual((target.radius, target.radius_up), (3.0, 1.5))
+        self.kind.drag(target, self.sight, "TILT", saved, (1.0, 7.0, 0.0))
+        self.assertEqual((target.radius, target.radius_up, target.angle), (3.0, 2.25, 0.0))
         self.kind.drag(target, self.sight, "TOP", saved, (1.0, 7.0, 4.0))
-        self.assertEqual((target.radius, target.radius_up), (2.0, 5.5))
+        self.assertEqual(target.radius, 2.0)
+        self.assertAlmostEqual(target.radius_up, 5.5)
         self.kind.drag(target, self.sight, "TOP", saved, (0.0, 0.0, -9.0))
         self.assertEqual(target.radius_up, rounds.MIN_RADIUS)
         self.kind.restore(target, saved)
@@ -195,9 +205,9 @@ class CrossTest(unittest.TestCase):
     def test_an_arm_seen_from_the_back_grows_towards_the_right_of_the_screen(self):
         target = guide(kind="CROSS")
         back = Sight("BACK", (0, 1, 0), None)
-        self.assertEqual(self.kind.handles(target, back)["RADIUS"], (-1.0, 2.0, 3.0))
-        self.kind.drag(target, back, "RADIUS", self.kind.snapshot(target), (-1.0, 0.0, 0.0))
-        self.assertEqual(target.radius, 3.0)
+        self.assert_points((self.kind.handles(target, back)["TILT"],), ((-1.0, 2.0, 3.0),))
+        self.kind.drag(target, back, "TILT", self.kind.snapshot(target), (-1.0, 0.0, 0.0))
+        self.assertEqual((target.radius, target.angle), (3.0, 0.0))
 
     def test_it_is_framed_with_equal_arms(self):
         target = guide(kind="CROSS")

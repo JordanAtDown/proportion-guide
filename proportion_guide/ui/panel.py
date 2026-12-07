@@ -60,15 +60,13 @@ class PROPORTIONGUIDE_PT_guides(_SidebarPanel, bpy.types.Panel):
         layout = self.layout
         settings = context.scene.proportion_guide
 
-        # A titled block for each dimension of guides, with a row of buttons for each family.
+        # A titled row of buttons for each dimension of guides.
         for dimension in kinds.Dimension:
-            column = _titled(layout, dimension.value)
-            for family in kinds.rows(dimension):
-                row = _icon_row(column)
-                for kind in family:
-                    icon = _icon(f"kind.{kind.id}")
-                    add = row.operator("proportion_guide.guide_add", text="", icon_value=icon)
-                    add.kind = kind.id
+            row = _icon_row(_titled(layout, dimension.value))
+            for kind in kinds.buttons(dimension):
+                icon = _icon(f"kind.{kind.id}")
+                add = row.operator("proportion_guide.guide_add", text="", icon_value=icon)
+                add.kind = kind.id
 
         if not settings.guides:
             return
@@ -133,8 +131,8 @@ class PROPORTIONGUIDE_PT_guide(_ActiveGuidePanel, bpy.types.Panel):
         if kind.uses_rings:
             layout.prop(guide, "rings")
 
-        if kind.uses_angle:
-            layout.prop(guide, "angle")
+        if kind.lines_field:
+            layout.prop(guide, kind.lines_field)
 
         if kind.uses_inner:
             _titled(layout, "Inside").row(align=True).prop(guide, "inner", expand=True)
