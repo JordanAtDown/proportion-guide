@@ -40,6 +40,9 @@ flowchart LR
     guide -->|capabilities| panel[Panel<br/>ui/panel]
 ```
 
+`ui/draw` paints on the screen, over the model (`POST_PIXEL`). The faded far side of a volume is the
+exception: it is drawn in the scene (`POST_VIEW`), where the depth shows what the model covers.
+
 The words on the arrows are methods or attributes of the kind. Sculpting the followed object (changing
 its shape without moving it) does not move the guides.
 

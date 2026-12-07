@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Handles to adjust the active guide in the view, unless it is locked."""
 
+import math
+
 import bpy
 from bpy.props import EnumProperty
 from bpy_extras.view3d_utils import (
@@ -23,14 +25,24 @@ GRIPS = {
     "bar": (26.0, 26.0, 13.0),
     "flip": (16.0, 16.0, 5.0),
     "recenter": (18.0, 18.0, 6.0),
+    "back": (18.0, 18.0, 6.0),
     "size": (22.0, 22.0, 11.0),
 }
 FLIP_OFFSET = 28.0  # from the grip in the middle of the bar, along the bar
 RECENTER_OFFSET = 30.0  # from the grip it sits beside
+BACK_OFFSET = 26.0  # from the grip recentering the guide, to its right
 HANDLE_FACE = (0.10, 0.10, 0.11, 1.0)
 # Switching sides is a secondary action: until hovered, its grip is dimmer and thinner than those
 # adjusting the guide.
 FLIP_ALPHA = 0.55
+# On the button fading the far side of a volume, the near edges of its sign are bold; the far ones
+# are thin and pale while faded.
+NEAR_STROKE = {"box": 1.2, "ball": 1.0}  # the curves of the ball need more room between them
+FAR_STROKE = 0.8
+# Of the color of the sign, the rest being that of the button. A secondary action as recentering:
+# until hovered, even the near edges are not at full strength.
+NEAR_STRENGTH = 0.75
+FAR_STRENGTH = 0.22
 HOVER_GROWTH = 1.15
 HIT_MARGIN = 4.0  # grips are grabbed a little around their outline
 WHITE = (1.0, 1.0, 1.0, 1.0)
@@ -51,6 +63,7 @@ GRIP_OF = {
     "HEIGHT": "end",
     "SIZE": "size",
     "RECENTER": "recenter",  # clicked rather than dragged
+    "BACK": "back",  # clicked rather than dragged
 }
 
 # The keys that make a drag fine, free of the steps of a handle that has them.
@@ -112,6 +125,9 @@ def _active_handles(context):
             grips["RECENTER"] = screen.beside(anchor, *ends, RECENTER_OFFSET * scale), upright
         else:
             grips["RECENTER"] = (anchor[0], anchor[1] - RECENTER_OFFSET * scale), False
+    if kind.uses_back and "RECENTER" in grips:
+        x, y = grips["RECENTER"][0]
+        grips["BACK"] = (x + BACK_OFFSET * scale, y), False
     bar = kind.bar_segment(guide, sight) if "BAR" in grips else None
     if bar:
         bar = [project(point) for point in bar]
@@ -131,8 +147,14 @@ def paint_handles(context):
     guide = context.scene.proportion_guide.active_guide
     scale = context.preferences.system.ui_scale
     hovered = _hovered.get(context.region.as_pointer())
+    color = tuple(guide.color)
     for key, (center, upright) in handles.items():
-        _paint_grip(GRIP_OF[key], center, upright, key == hovered, tuple(guide.color), scale)
+        grip = GRIP_OF[key]
+        _paint_grip(grip, center, upright, key == hovered, color, scale)
+        if grip == "back":
+            growth = scale * (HOVER_GROWTH if key == hovered else 1.0)
+            shape = kinds.of(guide).back_sign
+            _paint_volume(shape, center, key == hovered, guide.fade_back, color, growth, scale)
 
 
 def stressed_handle(context):
@@ -150,15 +172,59 @@ def stressed_handle(context):
 def _paint_grip(grip, center, upright, hovered, color, scale):
     width, height, radius = _grip_size(grip, upright, hovered, scale)
     tint = (*color, 1.0)
-    quiet = grip in ("flip", "recenter")
+    quiet = grip in ("flip", "recenter", "back")
     line = (*color, FLIP_ALPHA) if quiet else tint
     # Under the mouse, the colors swap.
     fill, edge, sign = (tint, WHITE, HANDLE_FACE) if hovered else (HANDLE_FACE, line, line)
     border, stroke = (1.0, 1.2) if quiet else (1.6, 1.7)
     paint.button(center, (width, height), radius, fill, edge, border * scale, scale)
+    if grip == "back":  # its sign is in two strengths, painted apart
+        return
 
     growth = scale * (HOVER_GROWTH if hovered else 1.0)
     paint.strokes(_sign(grip, center, upright, growth), stroke * scale, sign)
+
+
+def _volume_edges(shape):
+    """The edges of a "ball" or a "box" around the middle of its button, as (near, far) segments."""
+
+    def path(points):
+        return list(zip(points, points[1:], strict=False))
+
+    if shape == "box":
+        a, b, c, d = (-5.0, -5.0), (1.5, -5.0), (1.5, 1.5), (-5.0, 1.5)
+        e, f, g, h = [(x + 3.5, y + 3.5) for x, y in (a, b, c, d)]
+        near = path([a, b, c, d, a]) + path([b, f, g, c]) + path([d, h, g])
+        return near, [(a, e), (e, f), (e, h)]
+
+    def arc(width, height, first, last):
+        angles = (math.radians(angle) for angle in range(first, last + 1, 15))
+        return path([(width * math.cos(a), height * math.sin(a)) for a in angles])
+
+    # The outline, then the near and far halves of the equator and of a meridian.
+    near = arc(5.5, 5.5, 0, 360) + arc(5.5, 2.4, 180, 360) + arc(2.4, 5.5, 90, 270)
+    return near, arc(5.5, 2.4, 0, 180) + arc(2.4, 5.5, -90, 90)
+
+
+def _paint_volume(shape, center, hovered, faded, color, growth, scale):
+    """The sign of the button fading the far side of a volume: that volume, seen through."""
+    # As on the other grips, the colors swap under the mouse.
+    face, sign = (color, HANDLE_FACE[:3]) if hovered else (HANDLE_FACE[:3], color)
+
+    def mixed(strength):
+        # Mixed rather than see-through, which would darken where the strokes overlap.
+        return (*(f + (s - f) * strength for s, f in zip(sign, face, strict=True)), 1.0)
+
+    near, far = (
+        [tuple((center[0] + x * growth, center[1] + y * growth) for x, y in edge) for edge in edges]
+        for edges in _volume_edges(shape)
+    )
+    if faded:
+        paint.strokes(far, FAR_STROKE * scale, mixed(FAR_STRENGTH))
+    else:
+        near += far
+    strength = 1.0 if hovered else NEAR_STRENGTH
+    paint.strokes(near, NEAR_STROKE[shape] * scale, mixed(strength))
 
 
 def _sign(grip, center, upright, growth):
@@ -378,6 +444,8 @@ class PROPORTIONGUIDE_GGT_handles(bpy.types.GizmoGroup):
                 gizmo.target_set_operator("proportion_guide.guide_bar").side = "OTHER"
             elif key == "RECENTER":
                 gizmo.target_set_operator("proportion_guide.guide_center")
+            elif key == "BACK":
+                gizmo.target_set_operator("proportion_guide.guide_fade_back")
             else:
                 gizmo.target_set_operator("proportion_guide.handle_drag").handle = key
             gizmo.key = key

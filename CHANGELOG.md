@@ -5,6 +5,13 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+### Added
+
+- Spheres and cubes fade the lines of their far side where the model covers them. A button beside
+  the grip that recenters them, or *Fade Back* under *Appearance*, turns this on or off, and *Back
+  Opacity* sets how much of the covered lines stays visible. Guides of older files stay as they
+  were.
+
 ## [1.4.1] - 2026-12-07
 
 ### Changed

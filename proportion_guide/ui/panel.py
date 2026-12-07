@@ -234,6 +234,11 @@ class PROPORTIONGUIDE_PT_appearance(_ActiveGuidePanel, bpy.types.Panel):
         column = layout.column(align=True)
         column.prop(guide, "line_width")
         column.prop(guide, "opacity")
+        if kinds.of(guide).uses_back:
+            layout.prop(guide, "fade_back")
+            row = layout.row()
+            row.active = guide.fade_back
+            row.prop(guide, "back_opacity")
 
         layout.separator()
         layout.prop(settings, "text_shadow")

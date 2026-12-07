@@ -301,6 +301,41 @@ class SphereTest(unittest.TestCase):
         linked, others = drawing.stressed(self.kind.lines_of("HEIGHT"))
         self.assertEqual([curve.tag for curve in others.curves], ["ring"])
 
+    def split(self, sight, **values):
+        ball = guide(**values)
+        return self.kind.split_back(ball, sight, self.kind.drawing(ball, sight))
+
+    def tags(self, drawing):
+        return {curve.tag for curve in drawing.curves}
+
+    def test_seen_straight_the_far_half_of_the_ring_is_at_the_back(self):
+        front, back = self.split(FRONT)
+        # The outline and the meridian, which is edge on there, stay in front.
+        self.assertEqual(self.tags(back), {"ring"})
+        self.assertEqual(self.tags(front), {"outline", "meridian", "ring"})
+        self.assertEqual(len(back.curves), rounds.STEPS // 2)
+        for curve in back.curves:  # away from a viewer standing towards -Y
+            self.assertGreater(sum(point[1] for point in curve.points) / 2, CENTER[1])
+
+    def test_seen_askew_every_line_but_the_outline_goes_round_the_back(self):
+        sight = Sight(None, (1, -1, 1), None)
+        front, back = self.split(sight, median="HALF", sides="LOOMIS")
+        self.assertEqual(self.tags(back), {"meridian", "cut", "side"})
+        self.assertEqual(self.tags(front), {"outline", "meridian", "cut", "side"})
+        drawn = self.drawn(sight, median="HALF", sides="LOOMIS")
+        self.assertEqual(len(front.curves) + len(back.curves), len(drawn.curves) * rounds.STEPS)
+
+    def test_in_perspective_what_lies_just_behind_the_outline_is_at_the_back(self):
+        eye = (CENTER[0], CENTER[1] - 20.0, CENTER[2])
+        front, back = self.split(Sight(None, (0, -1, 0), eye))
+        self.assertNotIn("meridian", self.tags(front))
+        self.assertIn("meridian", self.tags(back))
+        self.assertIn("outline", self.tags(front))
+
+    def test_from_inside_everything_is_in_front(self):
+        _front, back = self.split(Sight(None, (0, -1, 0), CENTER), median="HALF")
+        self.assertEqual(back.curves, ())
+
 
 if __name__ == "__main__":
     unittest.main()

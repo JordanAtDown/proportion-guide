@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Draw the guides over the 3D views: nothing is added to the scene, nothing is selectable.
 
-Everything is drawn in screen space, on top of the model, so that thin lines stay sharp.
+Lines are drawn in screen space, on top of the model, so that thin lines stay sharp. Only the far
+side of a volume, when it is faded, is drawn in the scene: the depth there tells where the model
+covers it.
 """
 
 import blf
@@ -11,6 +13,7 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 
 from .. import kinds
 from ..core import screen, view
+from ..kinds.base import Drawing
 from ..properties import redraw_views
 from . import handles, paint
 
@@ -47,14 +50,18 @@ def _follow_side(context):
 
 
 def _guides_in_view(context):
-    """Each guide shown here, in drawing order: (guide, what it draws)."""
+    """Each guide shown here, in drawing order: (guide, what it draws on top, its far side where it
+    is faded)."""
     drawn = []
     # The first guide of the list is drawn last, over the others.
     for guide in reversed(context.scene.proportion_guide.guides):
         kind = kinds.of(guide)
         sight = kinds.sight_of_region(guide, context.region_data)
         if sight:
-            drawn.append((guide, kind.drawing(guide, sight)))
+            drawing, back = kind.drawing(guide, sight), Drawing()
+            if guide.fade_back:
+                drawing, back = kind.split_back(guide, sight, drawing)
+            drawn.append((guide, drawing, back))
     return drawn
 
 
@@ -87,6 +94,12 @@ def _strokes(drawing, project, width):
             if start is not None and end is not None
         ]
     return segments, pieces
+
+
+def _world_strokes(drawing):
+    """The strokes of a far side, left in world space. Its curves are the pieces `split` made."""
+    segments = [(segment.start, segment.end) for segment in drawing.segments]
+    return [], segments + [curve.points for curve in drawing.curves]
 
 
 def _paint_line(segment, width, grow, color):
@@ -123,13 +136,13 @@ def _draw_guide_lines(strokes, guide, color, width, scale, fade=1.0):
         paint.strokes(pieces, width, color)
 
 
-def _draw_stressed_lines(strokes, guide, color, width, scale):
+def _draw_stressed_lines(strokes, guide, color, width, scale, fade=1.0):
     """The lines a handle changes: a halo of their color around a white core."""
     segments, pieces = strokes
     halo = max(1, round(STRESS_HALO * scale))
     core = width + max(1, round(scale))
-    halo_color = (*color, STRESS_HALO_ALPHA * guide.opacity)
-    white = (1.0, 1.0, 1.0, guide.opacity)
+    halo_color = (*color, STRESS_HALO_ALPHA * guide.opacity * fade)
+    white = (1.0, 1.0, 1.0, guide.opacity * fade)
     for segment in segments:
         _paint_line(segment, core, halo, halo_color)
     if pieces:
@@ -138,6 +151,26 @@ def _draw_stressed_lines(strokes, guide, color, width, scale):
         _paint_line(segment, core, 0, white)
     if pieces:
         paint.strokes(pieces, core, white)
+
+
+def _draw_drawing(context, guide, drawing, strokes_of, scale, strength=1.0):
+    """The lines of a drawing of a guide, with those a handle changes stressed. `strokes_of` turns
+    a part of it into strokes, and `strength` is what is left of its opacity."""
+    kind = kinds.of(guide)
+    width = _line_width(guide, scale)
+    handle, dragging = handles.stressed_handle(context)
+    stressed = None
+    if handle is not None:
+        if guide.as_pointer() == context.scene.proportion_guide.active_guide.as_pointer():
+            stressed = kind.lines_of(handle)
+    fade = strength * (DRAG_FADE if dragging else 1.0)
+    for part, color in _colored_parts(drawing, guide, kind):
+        if stressed is None:
+            _draw_guide_lines(strokes_of(part, width), guide, color, width, scale, strength)
+            continue
+        linked, others = part.stressed(stressed)
+        _draw_guide_lines(strokes_of(others, width), guide, color, width, scale, fade)
+        _draw_stressed_lines(strokes_of(linked, width), guide, color, width, scale, strength)
 
 
 def _label_corner(anchor, other, width, height, gap):
@@ -202,24 +235,13 @@ def _draw():
         position = location_3d_to_region_2d(region, region_3d, point)
         return None if position is None else (position.x, position.y)
 
+    def strokes_of(drawing, width):
+        return _strokes(drawing, project, width)
+
     # All the lines before all the texts: no line crosses a name.
-    active = context.scene.proportion_guide.active_guide
-    handle, dragging = handles.stressed_handle(context)
-    for guide, drawing in drawn:
-        width = _line_width(guide, scale)
-        kind = kinds.of(guide)
-        stressed = None
-        if handle is not None and guide.as_pointer() == active.as_pointer():
-            stressed = kind.lines_of(handle)
-        fade = DRAG_FADE if dragging else 1.0
-        for part, color in _colored_parts(drawing, guide, kind):
-            if stressed is None:
-                _draw_guide_lines(_strokes(part, project, width), guide, color, width, scale)
-                continue
-            linked, others = part.stressed(stressed)
-            _draw_guide_lines(_strokes(others, project, width), guide, color, width, scale, fade)
-            _draw_stressed_lines(_strokes(linked, project, width), guide, color, width, scale)
-    for guide, drawing in drawn:
+    for guide, drawing, _back in drawn:
+        _draw_drawing(context, guide, drawing, strokes_of, scale)
+    for guide, drawing, _back in drawn:
         for text in _texts(drawing, project):
             _draw_text(context.scene.proportion_guide, guide, *text, scale)
     handles.paint_handles(context)
@@ -227,9 +249,39 @@ def _draw():
     gpu.state.blend_set(previous_blend)
 
 
+def _draw_far_sides():
+    """The faded far sides, drawn in the scene before everything else: in full where the model does
+    not cover them, faded where it does."""
+    context = bpy.context
+    drawn = [
+        (guide, back)
+        for guide, _front, back in _guides_in_view(context)
+        if back.segments or back.curves
+    ]
+    if not drawn:
+        return
+    scale = context.preferences.system.ui_scale
+    previous = gpu.state.blend_get(), gpu.state.depth_test_get(), gpu.state.depth_mask_get()
+    gpu.state.depth_mask_set(False)  # the lines are cut by the model, not by each other
+
+    def strokes_of(drawing, _width):
+        return _world_strokes(drawing)
+
+    for guide, back in drawn:
+        for depth_test, strength in (("LESS_EQUAL", 1.0), ("GREATER", guide.back_opacity)):
+            gpu.state.depth_test_set(depth_test)
+            _draw_drawing(context, guide, back, strokes_of, scale, strength)
+
+    blend, depth_test, depth_mask = previous
+    gpu.state.blend_set(blend)
+    gpu.state.depth_test_set(depth_test)
+    gpu.state.depth_mask_set(depth_mask)
+
+
 def register():
-    handle = bpy.types.SpaceView3D.draw_handler_add(_draw, (), "WINDOW", "POST_PIXEL")
-    _handles.append(handle)
+    for callback, stage in ((_draw_far_sides, "POST_VIEW"), (_draw, "POST_PIXEL")):
+        handle = bpy.types.SpaceView3D.draw_handler_add(callback, (), "WINDOW", stage)
+        _handles.append(handle)
     redraw_views()
 
 

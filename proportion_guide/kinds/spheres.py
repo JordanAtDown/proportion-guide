@@ -19,7 +19,9 @@ from .rounds import (
     MedianMixin,
     SidesMixin,
     _basis,
+    _dot,
     _level,
+    _unit,
     circle,
     screen_basis,
     silhouette,
@@ -30,6 +32,10 @@ SHAPES = (
     ("SPHERE", "Sphere", "A sphere, resized as a whole by a single handle"),
     ("ELLIPSOID", "Ellipsoid", "A sphere stretched by a handle for each of its dimensions"),
 )
+
+
+# The cosine under which a line seen edge on is still in front, whatever the rounding.
+EDGE_ON = 1e-4
 
 
 def ellipse(center, first, second):
@@ -71,6 +77,7 @@ class Sphere(MedianMixin, SidesMixin, ThreeSizesMixin, CenteredMixin, VolumeKind
         "A sphere around the model, seen alike from every direction, which can be stretched"
     )
     family = "sphere"
+    back_sign = "ball"
     uses_shape = True
     accent_colors = {"side": "side_color"}
     # The width and the depth are the ring and the outline, which pass through their handles; the
@@ -132,6 +139,21 @@ class Sphere(MedianMixin, SidesMixin, ThreeSizesMixin, CenteredMixin, VolumeKind
         if guide.label_start and seen:
             texts.append(Text(guide.label_start, True, farthest(seen.points, up), center))
         return Drawing((), tuple(curves), tuple(texts))
+
+    def in_front(self, guide, sight, point, tag):
+        if tag == "outline":
+            return True
+        center, half = tuple(guide.center), tuple(guide.half_size)
+        if sight.eye is None:
+            towards = sight.direction
+        else:
+            gap = ((e - c) / h for e, c, h in zip(sight.eye, center, half, strict=True))
+            if sum(g * g for g in gap) <= 1:  # the viewer is inside
+                return True
+            towards = tuple(e - p for e, p in zip(sight.eye, point, strict=True))
+        # The way out of the ellipsoid at this point: towards the viewer on the near side.
+        normal = tuple((p - c) / h**2 for p, c, h in zip(point, center, half, strict=True))
+        return _dot(_unit(normal), _unit(towards)) > -EDGE_ON
 
     def size_anchor(self, guide, sight):
         seen = outline(tuple(guide.center), tuple(guide.half_size), sight)

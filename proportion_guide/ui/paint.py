@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Paint shapes in region pixels, with Blender's own shaders: they get the colors right."""
+"""Paint shapes in region pixels, with Blender's own shaders: they get the colors right. `strokes`
+also takes points of the world."""
 
 import gpu
 from gpu_extras.batch import batch_for_shader
@@ -24,7 +25,8 @@ def fill(corners, color):
 def strokes(segments, width, color):
     """Smoothed line segments, slanted or curved."""
     shader = gpu.shader.from_builtin("POLYLINE_UNIFORM_COLOR")
-    points = [(*point, 0.0) for segment in segments for point in segment]
+    # A point of the screen lies flat; one of the world keeps its three coordinates.
+    points = [(*point, 0.0)[:3] for segment in segments for point in segment]
     batch = batch_for_shader(shader, "LINES", {"pos": points})
     viewport = gpu.state.viewport_get()
     gpu.state.blend_set("ALPHA")

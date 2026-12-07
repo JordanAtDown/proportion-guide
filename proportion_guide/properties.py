@@ -362,6 +362,21 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
     opacity: FloatProperty(
         name="Opacity", default=1.0, min=0.0, max=1.0, subtype="FACTOR", update=redraw_views
     )
+    fade_back: BoolProperty(
+        name="Fade Back",
+        description="Fade the lines on the far side of a volume where the model covers them",
+        default=False,
+        update=redraw_views,
+    )
+    back_opacity: FloatProperty(
+        name="Back Opacity",
+        description="What the covered lines of the far side keep of the opacity, none at zero",
+        default=0.25,
+        min=0.0,
+        max=1.0,
+        subtype="FACTOR",
+        update=redraw_views,
+    )
 
 
 class ProportionGuideSettings(bpy.types.PropertyGroup):

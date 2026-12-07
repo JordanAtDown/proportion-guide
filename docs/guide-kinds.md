@@ -43,6 +43,7 @@ Kinds also share code through mixins:
 | says if it is visible | `sight` (already written in `FlatKind` and `VolumeKind`) |
 | places itself         | `frame`, `recenter`, `follow`                            |
 | draws itself          | `drawing`, `label_fields`, `label_titles`                |
+| has a far side        | `split_back`; volumes only write `in_front`              |
 | can be moved          | `handles`, `drag_plane`, `drag`, `snapshot`, `restore`   |
 | sets up the interface | `uses_*` capabilities, false by default                  |
 
@@ -55,6 +56,7 @@ Kinds also share code through mixins:
   - `snapped_handles`: handles that move in steps (hold Shift to move freely).
   - `handle_lines`: lines highlighted when the mouse is over a handle.
   - `accent_colors`: lines with their own color.
+  - `back_sign`: the volume drawn on the button that fades the far side (`"ball"` or `"box"`).
 
 ## From a kind to the screen
 
@@ -68,6 +70,11 @@ flowchart LR
     kind --> drawing["Drawing<br/>Segment · Curve · Text"]
     drawing --> draw[ui/draw.py]
 ```
+
+When the far side of a guide is faded, `split_back` cuts the `Drawing` in two: front and back. For a
+volume (`uses_back`), `in_front` says on which side a point is, from the shape of the guide only. The
+front is drawn on top of the model. The back is drawn in the scene, and is faded only where the model
+covers it.
 
 ## Adding a kind
 

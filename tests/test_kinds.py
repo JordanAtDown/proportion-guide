@@ -88,6 +88,7 @@ class RegistryTest(unittest.TestCase):
                     "inner",
                     "median",
                     "sides",
+                    "back",
                 )
                 if getattr(kind, f"uses_{name}")
             )
@@ -101,10 +102,14 @@ class RegistryTest(unittest.TestCase):
             "CIRCLE": ("views", "rings", "inner"),
             "CROSS": ("views",),
             "TILT": ("views", "angle"),
-            "SPHERE": ("median", "sides"),
-            "CUBE": ("median",),
+            "SPHERE": ("median", "sides", "back"),
+            "CUBE": ("median", "back"),
         }
         self.assertEqual({kind.id: offers(kind) for kind in kinds.all_kinds()}, expected)
+
+    def test_a_kind_with_a_far_side_says_which_volume_its_button_shows(self):
+        signs = {kind.id: kind.back_sign for kind in kinds.all_kinds() if kind.uses_back}
+        self.assertEqual(signs, {"SPHERE": "ball", "CUBE": "box"})
 
     def test_the_centers_of_volumes_and_crosses_can_be_moved_along_an_axis(self):
         # A volume has no plane of its own; the other 2D guides are moved in theirs.
@@ -207,6 +212,8 @@ class NewKindTest(unittest.TestCase):
             def restore(self, guide, saved): ...
             def drag_plane(self, guide, sight, anchor): ...
             def drag(self, guide, sight, handle, saved, moved): ...
+            def in_front(self, guide, sight, point, tag):
+                return True
 
         kinds.register(Pyramid)
         self.addCleanup(base._REGISTRY.pop, "PYRAMID")

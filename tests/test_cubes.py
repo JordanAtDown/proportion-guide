@@ -39,6 +39,30 @@ def guide(**values):
 class CubeTest(unittest.TestCase):
     kind = kinds.get("CUBE")
 
+    def split(self, sight, **values):
+        box = guide(**values)
+        return self.kind.split_back(box, sight, self.kind.drawing(box, sight))
+
+    def test_seen_from_a_corner_the_three_edges_meeting_behind_are_at_the_back(self):
+        front, back = self.split(Sight(None, (1, -1, 1), None))
+        self.assertEqual((len(front.segments), len(back.segments)), (9, 3))
+        hidden = (0.0, 4.0, 0.0)  # the corner away from the viewer
+        for edge in back.segments:
+            self.assertIn(hidden, (edge.start, edge.end))
+
+    def test_a_median_is_in_front_on_the_faces_seen(self):
+        front, back = self.split(Sight(None, (1, -1, 1), None), median="HALF")
+        self.assertEqual((len(front.curves), len(back.curves)), (2, 2))
+        self.assertEqual({curve.tag for curve in back.curves}, {"cut"})
+
+    def test_seen_in_perspective_from_the_front_only_the_front_face_is_in_front(self):
+        front, back = self.split(Sight(None, (0, -1, 0), (1.0, -20.0, 3.0)))
+        self.assertEqual((len(front.segments), len(back.segments)), (4, 8))
+
+    def test_from_inside_everything_is_in_front(self):
+        _front, back = self.split(Sight(None, (0, -1, 0), (1.0, 2.0, 3.0)), median="HALF")
+        self.assertEqual((back.segments, back.curves), ((), ()))
+
     def test_it_is_shown_from_everywhere_while_visible(self):
         for direction in ((0, -1, 0), (0.3, 0.5, -0.8), (0, 0, 1)):
             for eye in (None, (0, 0, 9)):

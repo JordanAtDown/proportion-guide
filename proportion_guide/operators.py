@@ -127,6 +127,7 @@ class PROPORTIONGUIDE_OT_guide_add(bpy.types.Operator):
             guide.bar = _usual_bar(self.axis)
         # Set here and not as the default, which guides of older files would take.
         guide.free_view = kind.uses_views
+        guide.fade_back = kind.uses_back
         guide.locked = False  # to be placed right away
         guide.target = target
         box = box or geometry.default_box(context.scene.cursor.location)
@@ -277,6 +278,24 @@ class PROPORTIONGUIDE_OT_guide_center(_ActiveGuideOperator, bpy.types.Operator):
         return {"FINISHED"}
 
 
+class PROPORTIONGUIDE_OT_guide_fade_back(_ActiveGuideOperator, bpy.types.Operator):
+    """Fade the far side of the guide where the model covers it, or draw all of it on top"""
+
+    bl_idname = "proportion_guide.guide_fade_back"
+    bl_label = "Fade Back"
+
+    @classmethod
+    def poll(cls, context):
+        guide = context.scene.proportion_guide.active_guide
+        return guide is not None and kinds.of(guide).uses_back
+
+    def execute(self, context):
+        guide = context.scene.proportion_guide.active_guide
+        guide.fade_back = not guide.fade_back
+        redraw_views()
+        return {"FINISHED"}
+
+
 class PROPORTIONGUIDE_OT_set_all_visible(_ActiveGuideOperator, bpy.types.Operator):
     """Show or hide every guide"""
 
@@ -300,6 +319,7 @@ CLASSES = (
     PROPORTIONGUIDE_OT_guide_move,
     PROPORTIONGUIDE_OT_guide_bar,
     PROPORTIONGUIDE_OT_guide_center,
+    PROPORTIONGUIDE_OT_guide_fade_back,
     PROPORTIONGUIDE_OT_set_all_visible,
 )
 

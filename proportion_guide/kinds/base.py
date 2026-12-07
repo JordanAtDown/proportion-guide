@@ -81,6 +81,10 @@ class Text(NamedTuple):
     by_screen: bool = False
 
 
+def _middle(start, end):
+    return tuple((a + b) / 2 for a, b in zip(start, end, strict=True))
+
+
 class Drawing(NamedTuple):
     """What a guide draws in a view, in world space."""
 
@@ -102,6 +106,23 @@ class Drawing(NamedTuple):
             )
 
         return part(True), part(False)
+
+    def split(self, is_front):
+        """Split the lines in those in front and those at the back, as two drawings. A segment, and
+        each piece of a curve, is judged by `is_front(its middle, its tag)`; the curves of the two
+        drawings are those pieces. The texts stay in front."""
+        segments, curves = {True: [], False: []}, {True: [], False: []}
+        for line in self.segments:
+            segments[is_front(_middle(line.start, line.end), line.tag)].append(line)
+        for line in self.curves:
+            points = tuple(line.points)
+            if line.closed:
+                points += points[:1]
+            for start, end in zip(points, points[1:], strict=False):
+                piece = Curve((start, end), tag=line.tag)
+                curves[is_front(_middle(start, end), line.tag)].append(piece)
+        front = Drawing(tuple(segments[True]), tuple(curves[True]), self.texts)
+        return front, Drawing(tuple(segments[False]), tuple(curves[False]))
 
 
 class GuideKind(ABC):
@@ -125,6 +146,9 @@ class GuideKind(ABC):
     uses_median = False  # medians cutting it in slices, none, half, thirds or a chosen count
     uses_shape = False  # a shape chosen between a sphere and an ellipsoid
     uses_sides = False  # its sides cut off by two planes, as in the method of Loomis
+    uses_back = False  # a far side, which can be faded
+    # The volume drawn on the button that fades it: "ball" or "box".
+    back_sign = ""
 
     # Its handles, by key, with what each one does.
     handle_help: dict = {}
@@ -182,6 +206,11 @@ class GuideKind(ABC):
     @abstractmethod
     def drawing(self, guide, sight):
         """The `Drawing` of a guide, nothing if it is not shown."""
+
+    def split_back(self, guide, sight, drawing):
+        """A `Drawing` of a guide in two: what is in front, and what is on its far side, hidden by
+        the guide itself if it were solid. All of it is in front by default."""
+        return drawing, Drawing()
 
     @abstractmethod
     def label_fields(self, guide):
@@ -261,9 +290,18 @@ class VolumeKind(GuideKind, ABC):
     # Seen from everywhere, a volume has no plane of its own to be moved in: it can also be moved
     # along an axis.
     axis_handles = frozenset({"CENTER"})
+    uses_back = True
 
     def sight(self, guide, direction, eye):
         return Sight(None, direction, eye) if guide.visible else None
+
+    def split_back(self, guide, sight, drawing):
+        return drawing.split(lambda point, tag: self.in_front(guide, sight, point, tag))
+
+    @abstractmethod
+    def in_front(self, guide, sight, point, tag):
+        """Whether a point of the lines with a `tag` is on the side of the volume facing the viewer.
+        Everything is when the viewer is inside."""
 
 
 def register(cls):

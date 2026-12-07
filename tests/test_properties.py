@@ -121,6 +121,27 @@ class GuideTest(unittest.TestCase):
         guide.view_mode = "FIXED"
         self.assertFalse(guide.free_view)
 
+    def test_new_volumes_fade_their_far_side_and_those_of_older_files_do_not(self):
+        ops.guide_add(kind="SPHERE")
+        self.assertTrue(self.settings.active_guide.fade_back)
+        self.assertFalse(self.settings.guides.add().fade_back)
+
+    def test_fading_the_far_side_is_switched_without_losing_its_opacity(self):
+        ops.guide_add(kind="CUBE")
+        guide = self.settings.active_guide
+        guide.back_opacity = 0.5
+        ops.guide_fade_back()
+        self.assertFalse(guide.fade_back)
+        ops.guide_fade_back()
+        self.assertTrue(guide.fade_back)
+        self.assertEqual(guide.back_opacity, 0.5)
+
+    def test_a_flat_guide_has_no_far_side_to_fade(self):
+        ops.guide_add(kind="CIRCLE")
+        self.assertFalse(self.settings.active_guide.fade_back)
+        with self.assertRaises(RuntimeError):
+            ops.guide_fade_back()
+
     def test_new_guides_are_unlocked_and_those_of_older_files_locked(self):
         ops.guide_add(axis="HEIGHT", kind="HALF")
         self.assertFalse(self.settings.active_guide.locked)

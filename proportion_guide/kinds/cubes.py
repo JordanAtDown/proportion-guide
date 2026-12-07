@@ -7,9 +7,23 @@ medians cut it in slices of equal height, as those of a sphere do. Its width, de
 its own, so that it can be a box as well as a cube.
 """
 
+import math
+
 from .base import Curve, Drawing, Segment, Text, VolumeKind, register
-from .rounds import INNER_LABEL_FIELDS, CenteredMixin, MedianMixin, screen_basis
+from .rounds import INNER_LABEL_FIELDS, CenteredMixin, MedianMixin, _unit, screen_basis
 from .sizes import ThreeSizesMixin, diagonal, farthest
+
+
+def facing_faces(center, half, sight):
+    """The faces of a box the viewer sees, as (axis, way): none from inside, and not those seen
+    edge on."""
+    faces = [(axis, way) for axis in range(3) for way in (-1, 1)]
+    if sight.eye is None:
+        towards = _unit(sight.direction)
+        return [(axis, way) for axis, way in faces if way * towards[axis] > 1e-4]
+    return [
+        (axis, way) for axis, way in faces if way * (sight.eye[axis] - center[axis]) > half[axis]
+    ]
 
 
 def corners(center, half):
@@ -47,6 +61,7 @@ class Cube(MedianMixin, ThreeSizesMixin, CenteredMixin, VolumeKind):
     label = "Cube"
     description = "A cube around the model, aligned with the axes and seen from every direction"
     family = "cube"
+    back_sign = "box"
     # The edges that run along a dimension are the ones that grow with it. The slices only grow
     # with the width and the depth, but move with the height.
     handle_lines = {
@@ -54,6 +69,15 @@ class Cube(MedianMixin, ThreeSizesMixin, CenteredMixin, VolumeKind):
         "DEPTH": frozenset({"y"}),
         "HEIGHT": frozenset({"z", "cut"}),
     }
+
+    def in_front(self, guide, sight, point, tag):
+        center, half = tuple(guide.center), tuple(guide.half_size)
+        seen = facing_faces(center, half, sight)
+        # An edge is in front with either of its two faces, a side of a median with its only one.
+        return not seen or any(
+            math.isclose(way * (point[axis] - center[axis]), half[axis], rel_tol=1e-6)
+            for axis, way in seen
+        )
 
     def size_anchor(self, guide, sight):
         points = corners(tuple(guide.center), tuple(guide.half_size))
