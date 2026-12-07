@@ -5,6 +5,8 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-07
+
 ### Added
 
 - Support for Blender 3.6 LTS and newer, instead of 4.5. Blender 3.6 to 4.1 install the
