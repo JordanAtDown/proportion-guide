@@ -16,8 +16,9 @@ make check   # lint, tests et build
 ```
 
 Les tests et le build utilisent Blender sous forme de module Python (`bpy`), téléchargé par uv au
-premier lancement, en deux versions : 5.3 pour développer et 4.5 LTS, la plus ancienne gérée
-(environ 430 Mo chacune).
+premier lancement, en trois versions (350 à 430 Mo chacune) : 5.3 pour développer, 4.2 LTS, la
+plus ancienne de l'extension, et 3.6 LTS, la plus ancienne de l'add-on classique. PyPI ne propose
+plus cette dernière : elle vient de <https://download.blender.org/pypi/>.
 
 ## Commandes
 
@@ -27,8 +28,8 @@ premier lancement, en deux versions : 5.3 pour développer et 4.5 LTS, la plus a
 | `make lint`                   | Vérification du code avec Ruff                 |
 | `make format`                 | Corrections et formatage automatiques          |
 | `make test`                   | Tests                                          |
-| `make build`                  | Valide, génère le zip dans `dist/` et le teste |
-| `make compat`                 | Tests et zip sur le plus ancien Blender géré   |
+| `make build`                  | Génère les deux zips dans `dist/`              |
+| `make compat`                 | Tests et zips sur les plus anciens Blender     |
 | `make install`                | Installe et active le zip dans votre Blender   |
 | `make notes`                  | Affiche les nouveautés de la prochaine release |
 | `make release VERSION=X.Y.Z`  | Publie une release GitHub                      |
@@ -51,11 +52,27 @@ BLENDER := /chemin/vers/blender
 
 Sous WSL, un `blender.exe` Windows convient : les chemins sont convertis automatiquement.
 
+## Les deux zips
+
+Blender ne connaît les extensions que depuis la 4.2. `make build` produit donc :
+
+| Zip                              | Blender      | Diffusion                      |
+| -------------------------------- | ------------ | ------------------------------ |
+| `sculpt-guides-X.Y.Z.zip`        | 4.2 et plus  | GitHub et extensions.blender.org |
+| `legacy-sculpt-guides-X.Y.Z.zip` | 3.6 à 4.1    | GitHub                         |
+
+Le second est un add-on classique, construit par `tools/legacy_zip.py` à partir des mêmes sources :
+il y ajoute le `bl_info`, qui n'a pas sa place dans les sources de l'extension. Le code doit donc
+rester compatible avec Python 3.10 et l'API de Blender 3.6.
+
+Le module `bpy` 4.2 plante à la fermeture de Python, après les tests : `make compat` les lance par
+`tools/exit_early.py`, qui quitte avant, en gardant leur résultat.
+
 ## Organisation du dépôt
 
 | Dossier              | Contenu                                 |
 | -------------------- | --------------------------------------- |
-| `proportion_guide/`  | Code de l'extension, seul contenu du zip |
+| `proportion_guide/`  | Code de l'extension, seul contenu des zips |
 | `docs/`              | Architecture et types de guides         |
 | `tests/`             | Tests                                   |
 | `tools/`             | Build, contrôle du paquet et release    |
@@ -107,7 +124,7 @@ make release VERSION=X.Y.Z
 4. crée un commit et le tag `vX.Y.Z`, puis les pousse.
 
 Le tag déclenche le workflow [Release](.github/workflows/release.yml), qui refait les
-vérifications et crée la release GitHub avec le zip, la section du journal et les notes générées
+vérifications et crée la release GitHub avec les deux zips, la section du journal et les notes générées
 par GitHub. Il envoie ensuite la version sur extensions.blender.org, si le dépôt a un jeton
 (voir ci-dessous).
 
@@ -120,7 +137,8 @@ version est antérieure à la version actuelle.
 
 La fiche se crée sur le site, avec un compte Blender ID :
 
-1. envoyer sur <https://extensions.blender.org/> le zip de la dernière release GitHub ;
+1. envoyer sur <https://extensions.blender.org/> le zip `sculpt-guides-*` de la dernière release
+   GitHub ;
 2. compléter la fiche avec le contenu de [`marketplace/`](marketplace/) : la description, l'icône,
    l'image de mise en avant, les captures et la vidéo ;
 3. soumettre et attendre la validation des modérateurs.

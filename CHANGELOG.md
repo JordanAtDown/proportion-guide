@@ -5,6 +5,12 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+### Added
+
+- Support for Blender 3.6 LTS and newer, instead of 4.5. Blender 3.6 to 4.1 install the
+  `legacy-sculpt-guides` zip of the GitHub release; there, the line names are labels beside their
+  fields rather than hints inside them.
+
 ## [1.3.0] - 2026-12-06
 
 ### Added

@@ -11,18 +11,26 @@ scene.
 
 ## Requirements
 
-Blender 4.5 LTS or newer.
+Blender 3.6 LTS or newer.
 
 ## Installation
 
 Sculpt Guides has been submitted to Blender Extensions, where it is
 [awaiting review](https://extensions.blender.org/approval-queue/proportion-guide/#about). Until it
-is approved, install it from GitHub:
+is approved, install it from GitHub.
+
+### Blender 4.2 and newer
 
 1. Download `sculpt-guides-X.Y.Z.zip` from the
    [latest release](https://github.com/JordanAtDown/proportion-guide/releases/latest).
 2. In Blender, open *Edit › Preferences › Get Extensions*.
 3. In the *⌄* menu at the top right, choose *Install from Disk* and select the zip.
+
+### Blender 3.6 to 4.1
+
+1. Download `legacy-sculpt-guides-X.Y.Z.zip` from the same release.
+2. In Blender, open *Edit › Preferences › Add-ons*.
+3. Click *Install*, select the zip, then enable *Sculpt Guides*.
 
 To update the extension, install the zip of the new version the same way.
 

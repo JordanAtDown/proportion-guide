@@ -15,7 +15,10 @@ package = false
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"  # Python bundled with Blender 4.5, the oldest supported
+target-version = "py310"  # Python bundled with Blender 3.6, the oldest supported
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+extra-standard-library = ["tomllib"]  # Python 3.11, for the tools only

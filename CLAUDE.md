@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Sculpt Guides is a Blender extension (4.5 LTS and newer, developed on 5.3) that draws proportion
+Sculpt Guides is a Blender extension (3.6 LTS and newer, developed on 5.3) that draws proportion
 guides over the 3D view, for sculpting a head. A guide is of one kind: a single line, or a division
 into equal parts (half, thirds, or 2 to 6 parts) between two bounds, a circle (alone, or with lines
 across it), a cross, or a tilted line (these are 2D guides); or a sphere (which can be stretched into an ellipsoid) or a cube, cut or not into slices (these are volumes). Guides
@@ -25,8 +25,8 @@ commit. `.claude/rules/guide-kinds.md` repeats the essentials when you touch the
 make check     # lint + test + build + compat, exactly what CI runs: run it before calling a change done
 make format    # fix lint and formatting
 make test
-make build     # validate, zip into dist/, then import-check the zip
-make compat    # tests and zip import on the oldest supported Blender
+make build     # validate, both zips into dist/, import-check the extension one
+make compat    # tests and zip imports on 4.2 and 3.6, the oldest of each zip
 make notes     # preview the notes of the next release
 ```
 
@@ -51,7 +51,7 @@ All in `proportion_guide/` (details in `docs/architecture.md`):
 | --------------- | ----------------------------------------------------------------------------- |
 | `core/`         | **No `bpy`.** Shared maths: `geometry` (views, planes), `view` (which view a 3D view shows), `screen` (pixel shapes), `pictograms` (button icons) |
 | `kinds/`        | **No `bpy`.** The kinds of guides: `base` (abstract classes, registry), `lines`, `rounds` (circle, shared round helpers), `spheres`, `sizes`, `crosses`, `cubes`, `tilts` |
-| `ui/`           | `draw` (the one `SpaceView3D` draw handler), `handles` (grips to drag or click), `paint` (GPU calls, built-in shaders), `panel` (the sidebar tab) |
+| `ui/`           | `draw` (the one `SpaceView3D` draw handler), `handles` (grips to drag or click), `paint` (GPU calls, built-in shaders), `panel` (the sidebar tab), `compat` (differences between Blender versions) |
 | `properties.py` | The data, stored on the scene                                                 |
 | `placement.py`  | Fit guides around objects and make them follow                                |
 | `operators.py`  | Add, delete, order and turn guides, set the bar side                          |
@@ -86,6 +86,8 @@ export WSLENV=BLENDER_USER_RESOURCES/p            # only for a Windows blender.e
 "$B" --enable-event-simulate model.blend --python script.py
 ```
 
+- Before 4.2, install `dist/legacy-sculpt-guides-*.zip` from a script
+  (`bpy.ops.preferences.addon_install`, then `addon_enable`); the module is `proportion_guide`.
 - With a Windows `blender.exe`, convert every file path with `wslpath -w`.
 - The installed module is `bl_ext.user_default.proportion_guide`.
 - A script can drive the window from `bpy.app.timers` with `window.event_simulate`, and capture it
@@ -94,7 +96,7 @@ export WSLENV=BLENDER_USER_RESOURCES/p            # only for a Windows blender.e
 
 ## Rules
 
-- Only `proportion_guide/` goes into the zip. Use relative imports there: Blender loads installed
+- Only `proportion_guide/` goes into the zips. Use relative imports there: Blender loads installed
   extensions under a different package name.
 - The extension is named *Sculpt Guides*, but its id stays `proportion_guide` (package, `bl_idname`s,
   `scene.proportion_guide`, zip name): it is the one under review on extensions.blender.org and the
@@ -113,7 +115,7 @@ export WSLENV=BLENDER_USER_RESOURCES/p            # only for a Windows blender.e
 
 `tools/release.py` bumps the version in the manifest, dates the changelog, commits, tags and
 pushes. The `v*` tag triggers `release.yml`, which reuses `ci.yml` as its build job and publishes
-the zip with that version's changelog section as release text. `release.py` runs on the system
+both zips with that version's changelog section as release text. `release.py` runs on the system
 `python3`, so keep it to the standard library.
 
 Its last job sends the version to extensions.blender.org when the `BLENDER_EXTENSIONS_TOKEN`
@@ -121,11 +123,17 @@ secret exists. `marketplace/` holds the listing text and images; none of it goes
 
 ## Blender versions
 
-The code must run on both ends: Blender 4.5 bundles Python 3.11, Blender 5.3 Python 3.13.
+The same sources run from Blender 3.6 (Python 3.10) to 5.3 (Python 3.13), in two zips: the
+extension for 4.2 and newer, and a legacy add-on for 3.6 to 4.1, whose `bl_info` is written by
+`tools/legacy_zip.py` (never add one to the sources). extensions.blender.org only gets the first.
 
+- Never test `bpy.app.version` in a module: what differs between versions is a method of the
+  `Blender` interface of `ui/compat.py`, implemented by a class for each generation.
+- `bpy` 4.2 segfaults as Python exits, after the tests: `make compat` runs them through
+  `tools/exit_early.py`, which keeps their exit code.
 - Upgrading the development version, update together: `BPY_VERSION` and the `--python` version in
   `BPY` (Makefile), `requires-python` (`pyproject.toml`), and the versions written in this file,
   `README.md` and `CONTRIBUTING.md`.
-- Changing the oldest supported version, update together: `MIN_BPY_VERSION` and the `--python`
-  version in `MIN_BPY` (Makefile), `blender_version_min` (manifest), `target-version`
-  (`pyproject.toml`), and the same documents.
+- Changing an oldest supported version, update together: `MIN_BPY_VERSION` / `LEGACY_BPY_VERSION`
+  and their `--python` versions (Makefile), `blender_version_min` (manifest) or `OLDEST`
+  (`tools/legacy_zip.py`), `target-version` (`pyproject.toml`), and the same documents.

@@ -6,6 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+if sys.version_info < (3, 11):  # tomllib in the release tool, contextlib.chdir here
+    raise unittest.SkipTest("the release tool needs Python 3.11")
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 import release  # noqa: E402

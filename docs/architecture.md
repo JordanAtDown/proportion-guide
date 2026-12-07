@@ -34,6 +34,7 @@ proportion_guide/
     ├── draw.py          le seul dessinateur, appelé par `SpaceView3D`
     ├── handles.py       poignées à glisser, opérateur de glisser
     ├── paint.py         appels GPU, shaders intégrés de Blender
+    ├── compat.py        ce qui diffère d'une version de Blender à l'autre
     └── panel.py         l'onglet de la barre latérale
 ```
 
@@ -71,6 +72,21 @@ ui  ──►  kinds  ──►  core
    quand l'objet bouge ; changer seulement sa forme (sculpter) ne déplace rien.
 5. **Panneau** : `ui/panel.py` construit les boutons d'ajout depuis `kinds.by_dimension()` et affiche
    les sections selon les capacités du type.
+
+## Versions de Blender
+
+Les mêmes sources servent de Blender 3.6 à la dernière version, en deux paquets : l'extension (4.2
+et plus, décrite par `blender_manifest.toml`) et l'add-on classique (3.6 à 4.1, décrit par le
+`bl_info` qu'ajoute `tools/legacy_zip.py`).
+
+- Python 3.10 au plus : c'est celui de Blender 3.6.
+- Aucun module ne teste la version : ce qui diffère passe par `ui/compat.py`. La classe abstraite
+  `Blender` liste ce que l'extension demande ; une classe par génération (`Blender36`, `Blender41`…)
+  y répond, hérite de la précédente et ne redéfinit que ce qui a changé. `compat.blender` est
+  l'implémentation du Blender en cours.
+- Une nouvelle différence s'ajoute comme méthode de `Blender` ; une nouvelle génération comme classe,
+  en tête de `GENERATIONS`. `tests/test_compat.py` vérifie toutes les générations, quel que soit le
+  Blender qui lance les tests.
 
 ## Données et compatibilité des fichiers
 

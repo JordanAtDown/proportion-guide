@@ -4,15 +4,23 @@
 # Version of the `bpy` package used to test and build, locally and on GitHub.
 BPY_VERSION := 5.3.0
 BPY := uv run --isolated --no-project --python 3.13 --with bpy==$(BPY_VERSION) python -B
-# Oldest Blender supported (blender_version_min in the manifest), with the Python it bundles.
-MIN_BPY_VERSION := 4.5.0
+# Oldest Blender of the extension (blender_version_min in the manifest), with the Python it bundles.
+MIN_BPY_VERSION := 4.2.0
 MIN_BPY := uv run --isolated --no-project --python 3.11 --with bpy==$(MIN_BPY_VERSION) python -B
+# Oldest Blender of the legacy add-on (OLDEST in tools/legacy_zip.py). PyPI no longer has its `bpy`,
+# which was built against NumPy 1.
+LEGACY_BPY_VERSION := 3.6.0
+LEGACY_BPY := uv run --isolated --no-project --python 3.10 \
+	--extra-index-url https://download.blender.org/pypi/ \
+	--with bpy==$(LEGACY_BPY_VERSION) --with 'numpy<2' python -B
 
 BLENDER ?= blender
 SRC := proportion_guide
 DIST := dist
 MANIFEST_VERSION = $(shell python3 -B tools/release.py version)
 ZIP = $(DIST)/sculpt-guides-$(MANIFEST_VERSION).zip
+# For Blender before 4.2. Its name must not match sculpt-guides-*.zip, sent to the marketplace.
+LEGACY_ZIP = $(DIST)/legacy-sculpt-guides-$(MANIFEST_VERSION).zip
 
 # A Windows blender.exe driven from WSL needs Windows-style paths.
 ifneq ($(filter %.exe,$(BLENDER)),)
@@ -44,11 +52,14 @@ build: validate
 	$(BPY) tools/blender_ext.py build --source-dir $(SRC) --output-filepath $(ZIP)
 	$(BPY) tools/blender_ext.py validate $(ZIP)
 	$(BPY) tools/check_package.py $(ZIP)
+	$(BPY) tools/legacy_zip.py $(LEGACY_ZIP)
 
-# The same tests, and the zip just built, on the oldest Blender supported.
+# The same tests, and the zips just built, on the oldest Blender of each.
 compat: build
-	$(MIN_BPY) -m unittest discover -s tests -v
-	$(MIN_BPY) tools/check_package.py $(ZIP)
+	$(MIN_BPY) tools/exit_early.py -m unittest discover -s tests -v
+	$(MIN_BPY) tools/exit_early.py tools/check_package.py $(ZIP)
+	$(LEGACY_BPY) -m unittest discover -s tests -v
+	$(LEGACY_BPY) tools/check_package.py $(LEGACY_ZIP)
 
 # Installs and enables the extension in your own Blender preferences.
 install: build

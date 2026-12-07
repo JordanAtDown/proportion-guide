@@ -7,6 +7,7 @@ import bpy.utils.previews
 from .. import kinds
 from ..core import geometry, pictograms, view
 from ..properties import ORIENTATIONS
+from .compat import blender
 
 ICON_PIXELS = 32
 ICON_SCALE = 2.0  # how much wider than high a button showing only its icon is
@@ -207,7 +208,7 @@ class PROPORTIONGUIDE_PT_texts(_ActiveGuidePanel, bpy.types.Panel):
         # The texts of the parts are written along the bar.
         if kind.has_fractions(guide):
             column = _titled(layout, "Part Label")
-            column.prop(guide, "part_text", text="", placeholder="Replaces the fraction")
+            blender.hinted_field(column, guide, "part_text", "Replaces the fraction")
             row = layout.row()
             row.active = not guide.part_text
             row.prop(guide, "show_fractions")
@@ -215,8 +216,8 @@ class PROPORTIONGUIDE_PT_texts(_ActiveGuidePanel, bpy.types.Panel):
         fields, titles = kind.label_fields(guide), kind.label_titles(guide)
         column = _titled(layout, kind.names_title)
         # Listed from the end to the start: for heights, the order seen on screen.
-        for field, title in reversed(list(zip(fields, titles, strict=True))):
-            column.prop(guide, field, text="", placeholder=title)
+        named = list(reversed(list(zip(fields, titles, strict=True))))
+        blender.titled_fields(column, guide, kind.names_title, named)
 
 
 class PROPORTIONGUIDE_PT_appearance(_ActiveGuidePanel, bpy.types.Panel):

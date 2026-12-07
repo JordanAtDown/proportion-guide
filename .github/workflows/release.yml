@@ -64,6 +64,6 @@ jobs:
             --more "Full changelog: https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME")"
           curl --fail-with-body --silent --show-error \
             -H "Authorization: bearer $TOKEN" \
-            -F "version_file=@$(ls dist/*.zip)" \
+            -F "version_file=@$(ls dist/sculpt-guides-*.zip)" \
             --form-string "release_notes=$notes" \
             "$API/versions/upload/"
