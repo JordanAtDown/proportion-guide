@@ -5,6 +5,8 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-07
+
 ### Changed
 
 - The tooltip of the tilted line speaks of a slope of the model rather than of the face.
