@@ -122,6 +122,13 @@ def on_plane(origin, direction, index, value, forward_only=False):
     return on_plane_through(origin, direction, point, normal, forward_only)
 
 
+def pull(places, targets, reach):
+    """The shortest way along an axis from one of `places` to one of `targets`, if it is within
+    `reach`; 0 otherwise."""
+    gaps = (target - place for place in places for target in targets)
+    return min((gap for gap in gaps if abs(gap) <= reach), key=abs, default=0.0)
+
+
 def view_axis(axis, view):
     """What a guide of an axis divides in a view."""
     return "DEPTH" if view in DEPTH_VIEWS.get(axis, ()) else axis

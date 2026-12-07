@@ -7,6 +7,9 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ### Added
 
+- While you drag a handle of a 2D guide, it snaps to the lines, ends and centers of the other 2D
+  guides in the view, to align them exactly. Hold Shift to place it freely. The grip that turns a
+  tilted line keeps its 5° steps instead.
 - Spheres and cubes fade the lines of their far side where the model covers them. A button beside
   the grip that recenters them, or *Fade Back* under *Appearance*, turns this on or off, and *Back
   Opacity* sets how much of the covered lines stays visible. Guides of older files stay as they

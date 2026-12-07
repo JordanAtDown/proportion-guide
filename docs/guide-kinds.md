@@ -45,6 +45,7 @@ Kinds also share code through mixins:
 | draws itself          | `drawing`, `label_fields`, `label_titles`                |
 | has a far side        | `split_back`; volumes only write `in_front`              |
 | can be moved          | `handles`, `drag_plane`, `drag`, `snapshot`, `restore`   |
+| catches on others     | `anchors`, `attract`; flat kinds can write `placed`      |
 | sets up the interface | `uses_*` capabilities, false by default                  |
 
 - **Family**: kinds of the same family save their guides the same way, so a guide can change from one
@@ -75,6 +76,19 @@ When the far side of a guide is faded, `split_back` cuts the `Drawing` in two: f
 volume (`uses_back`), `in_front` says on which side a point is, from the shape of the guide only. The
 front is drawn on top of the model. The back is drawn in the scene, and is faded only where the model
 covers it.
+
+## Snapping between guides
+
+While a handle is dragged, it catches on the other flat guides seen from the same side (`uses_anchors`,
+only flat kinds), unless Shift is held. A handle that moves in steps does not catch.
+
+- `anchors` gives the points of a guide that others catch on.
+- `placed` gives the points that a handle moves: they are the ones that can catch.
+- `attract` changes the move of the mouse so that one of them lands on an anchor. Each direction of
+  the screen catches on its own. A kind rewrites it when its handle does not follow the mouse (the
+  bar of lines, the radius of the circle).
+
+Nothing is saved: the guides are not linked after the drag.
 
 ## Adding a kind
 

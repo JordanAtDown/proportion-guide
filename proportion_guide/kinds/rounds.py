@@ -218,6 +218,15 @@ class PlaneMixin(CenteredMixin):
         center = self._point(guide, view, 0.0, 0.0)
         return (Text(guide.label_start, True, self._point(guide, view, 0.0, top), center),)
 
+    def anchors(self, guide, sight):
+        return (*super().anchors(guide, sight), self._point(guide, sight.side, 0.0, 0.0))
+
+    def placed(self, guide, sight, handle):
+        # Moved as a whole, any of its anchors can catch.
+        if handle == "CENTER":
+            return self.anchors(guide, sight)
+        return super().placed(guide, sight, handle)
+
     def drag_plane(self, guide, sight, anchor):
         normal = [0.0, 0.0, 0.0]
         normal[NORMAL_INDEX[sight.side]] = 1.0
@@ -329,6 +338,35 @@ class Circle(PlaneMixin, FlatKind):
                 )
             )
         return Drawing(tuple(segments), curves, self._name(guide, view, guide.radius))
+
+    def anchors(self, guide, sight):
+        # The left, right, bottom and top of each ring.
+        edges = (
+            self._point(guide, sight.side, right * radius, up * radius)
+            for radius in radii(guide.radius, guide.rings)
+            for right, up in ((-1, 0), (1, 0), (0, -1), (0, 1))
+        )
+        return (*super().anchors(guide, sight), *edges)
+
+    def attract(self, guide, sight, handle, saved, moved, targets, reach, held=None):
+        if handle != "RADIUS":
+            return super().attract(guide, sight, handle, saved, moved, targets, reach, held)
+        self.drag(guide, sight, handle, saved, moved)
+        center = self._point(guide, sight.side, 0.0, 0.0)
+        (right, sense), (up, _sense) = geometry.screen_axes(sight.side)
+        # The radius that would take an edge of the circle onto a target.
+        radii_caught = [
+            abs(point[index] - center[index]) for point in targets for index in (right, up)
+        ]
+        gap = geometry.pull(
+            [guide.radius], [size for size in radii_caught if size > MIN_RADIUS], reach
+        )
+        if not gap:
+            return moved
+        _center, radius, _radius_up = saved
+        bent = [0.0, 0.0, 0.0]
+        bent[right] = sense * (guide.radius + gap - radius)
+        return tuple(bent)
 
     def handles(self, guide, sight):
         view = sight.side

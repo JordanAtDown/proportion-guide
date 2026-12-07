@@ -440,6 +440,21 @@ class LineKind(FlatKind):
     def drag(self, guide, sight, handle, saved, moved):
         drag(guide, sight.side, handle, saved, moved)
 
+    def attract(self, guide, sight, handle, saved, moved, targets, reach, held=None):
+        if handle != "BAR":
+            return super().attract(guide, sight, handle, saved, moved, targets, reach, held)
+        (_home, along), (_stored, across) = _axes(guide, sight.side)
+        # The bar goes one way only, the main one of the drag: it must stay so once bent.
+        main = along if abs(moved[along]) >= abs(moved[across]) else across
+        self.drag(guide, sight, handle, saved, moved)
+        # Carrying the whole guide, any of its lines can catch; else only the bar itself.
+        placed = self.anchors(guide, sight) if main == along else self.placed(guide, sight, handle)
+        bent = [0.0, 0.0, 0.0]
+        bent[main] = moved[main] + geometry.pull(
+            [point[main] for point in placed], [point[main] for point in targets], reach
+        )
+        return tuple(bent)
+
     def main_segment(self, guide, sight):
         start, _end = bounds(guide, sight.side)
         return segment(guide, sight.side, start)

@@ -31,7 +31,7 @@ import enum
 from abc import ABC, abstractmethod
 from typing import NamedTuple
 
-from ..core import view
+from ..core import geometry, view
 from ..core.view import Sight
 
 _REGISTRY = {}
@@ -147,6 +147,7 @@ class GuideKind(ABC):
     uses_shape = False  # a shape chosen between a sphere and an ellipsoid
     uses_sides = False  # its sides cut off by two planes, as in the method of Loomis
     uses_back = False  # a far side, which can be faded
+    uses_anchors = False  # its handles catch on the anchors of the other guides
     # The volume drawn on the button that fades it: "ball" or "box".
     back_sign = ""
 
@@ -262,6 +263,17 @@ class GuideKind(ABC):
         """Round to its steps what a drag of a stepped handle set. Nothing by default."""
         return None
 
+    # Catching on the other guides.
+    def anchors(self, guide, sight):
+        """The world points of a guide that the handles of the others catch on. None by default."""
+        return ()
+
+    def attract(self, guide, sight, handle, saved, moved, targets, reach, held=None):
+        """The move `moved` of a handle, bent so that what it places catches on one of the `targets`
+        closer than `reach`, a world distance. `held` is the world axis the move is held to, if any.
+        It may change the guide on the way: `drag` is to be called with the result."""
+        return moved
+
     def main_segment(self, guide, sight):
         """Two world points along the way the guide runs, to turn its grips: None if it has none."""
         return None
@@ -276,10 +288,32 @@ class FlatKind(GuideKind, ABC):
 
     dimension = Dimension.FLAT
     uses_views = True
+    uses_anchors = True
 
     def sight(self, guide, direction, eye):
         side = view.of_guide(guide, direction, eye is not None)
         return Sight(side, direction, eye) if side else None
+
+    def anchors(self, guide, sight):
+        # The ends of its straight lines: across a view, each gives a height and a side position.
+        segments = self.drawing(guide, sight).segments
+        return tuple(point for segment in segments for point in (segment.start, segment.end))
+
+    def placed(self, guide, sight, handle):
+        """The points a drag of a handle places, which can catch: that of the handle by default."""
+        return (self.handles(guide, sight)[handle],)
+
+    def attract(self, guide, sight, handle, saved, moved, targets, reach, held=None):
+        self.drag(guide, sight, handle, saved, moved)
+        placed = self.placed(guide, sight, handle)
+        bent = list(moved)
+        # Each way across the screen catches on its own.
+        for index, _sense in geometry.screen_axes(sight.side):
+            if held in (None, index):
+                bent[index] += geometry.pull(
+                    [point[index] for point in placed], [point[index] for point in targets], reach
+                )
+        return tuple(bent)
 
 
 class VolumeKind(GuideKind, ABC):

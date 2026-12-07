@@ -7,6 +7,7 @@ import bpy
 from bpy.props import EnumProperty
 from bpy_extras.view3d_utils import (
     location_3d_to_region_2d,
+    region_2d_to_location_3d,
     region_2d_to_origin_3d,
     region_2d_to_vector_3d,
 )
@@ -45,6 +46,7 @@ NEAR_STRENGTH = 0.75
 FAR_STRENGTH = 0.22
 HOVER_GROWTH = 1.15
 HIT_MARGIN = 4.0  # grips are grabbed a little around their outline
+SNAP_PIXELS = 10.0  # how close a dragged handle gets to another guide before catching on it
 WHITE = (1.0, 1.0, 1.0, 1.0)
 
 GRIP_OF = {
@@ -271,6 +273,18 @@ def _sign(grip, center, upright, growth):
     return segments
 
 
+def _targets(context, guide, sight):
+    """The anchors of the other guides seen from the same side as the dragged one."""
+    targets = []
+    for other in context.scene.proportion_guide.guides:
+        if other.as_pointer() == guide.as_pointer():
+            continue
+        seen = _sight_of(context, other)
+        if seen and seen.side == sight.side:
+            targets.extend(kinds.of(other).anchors(other, seen))
+    return targets
+
+
 class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
     """Drag a handle of the active guide. Right click or Esc cancels"""
 
@@ -303,6 +317,10 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         if self._grabbed is None:
             return {"CANCELLED"}
         self._axis = None  # the axis of the world the drag is held to, if any
+        # What the handle can catch on. Stepped handles keep to their steps instead.
+        catches = self._kind.uses_anchors and self.handle not in self._kind.snapped_handles
+        self._targets = _targets(context, guide, self._sight) if catches else []
+        self._reach = self._snap_reach(context)
         self._announce(context, event)
         _dragged[context.region.as_pointer()] = self.handle
         context.window_manager.modal_handler_add(self)
@@ -317,8 +335,10 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
             self._axis = None if self._axis == AXIS_KEYS[event.type] else AXIS_KEYS[event.type]
             self._announce(context, event)
             self._move(context, event, guide)
-        elif event.type in SHIFT_KEYS and self.handle in self._kind.snapped_handles:
-            # Pressed or released: the handle goes to its steps or off them, where the mouse is.
+        elif event.type in SHIFT_KEYS and (
+            self._targets or self.handle in self._kind.snapped_handles
+        ):
+            # Pressed or released: the handle catches or lets go, where the mouse is.
             self._announce(context, event)
             self._move(context, event, guide)
         elif event.type == "LEFTMOUSE" and event.value == "RELEASE":
@@ -341,27 +361,40 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         """Say in the header of the area how the handle is moved, while it is."""
         if context.area is None:
             return
+        context.area.header_text_set(None if done else self._help(event.shift))
+
+    def _help(self, shift):
+        """What the header says of the drag, None for nothing."""
         step = self._kind.snapped_handles.get(self.handle)
-        if done:
-            context.area.header_text_set(None)
-        elif step:
-            if event.shift:
-                context.area.header_text_set(
-                    f"Fine, free of steps  |  release Shift: steps of {step}"
-                )
+        if step:
+            if shift:
+                return f"Fine, free of steps  |  release Shift: steps of {step}"
+            return f"Steps of {step}  |  Shift: fine"
+        parts = []
+        if self._can_hold_to_axis():
+            if self._axis is None:
+                parts.append("Move freely  |  X, Y, Z: hold to an axis")
             else:
-                context.area.header_text_set(f"Steps of {step}  |  Shift: fine")
-        elif not self._can_hold_to_axis():
-            context.area.header_text_set(None)
-        elif self._axis is None:
-            context.area.header_text_set("Move freely  |  X, Y, Z: hold to an axis")
-        else:
-            name = "XYZ"[self._axis]
-            context.area.header_text_set(f"Move along {name}  |  {name}: free, X, Y, Z: other axis")
+                name = "XYZ"[self._axis]
+                parts.append(f"Move along {name}  |  {name}: free, X, Y, Z: other axis")
+        if self._targets:
+            parts.append("Release Shift: snap to guides" if shift else "Shift: no snapping")
+        return "  |  ".join(parts) or None
 
     def _move(self, context, event, guide):
         moved = self._moved(context, event)
         if moved is not None:
+            if self._targets and not event.shift:
+                moved = self._kind.attract(
+                    guide,
+                    self._sight,
+                    self.handle,
+                    self._saved,
+                    moved,
+                    self._targets,
+                    self._reach,
+                    self._axis,
+                )
             self._kind.drag(guide, self._sight, self.handle, self._saved, moved)
             if self.handle in self._kind.snapped_handles and not event.shift:
                 self._kind.snap(guide, self.handle)
@@ -379,6 +412,18 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         if before is None or now is None:
             return None
         return tuple(a * (now - before) for a in axis)
+
+    def _snap_reach(self, context):
+        """`SNAP_PIXELS` as a world distance, at the depth of the dragged handle."""
+        region, region_3d = context.region, context.region_data
+        at = location_3d_to_region_2d(region, region_3d, self._anchor)
+        if at is None:
+            return 0.0
+        here, there = (
+            region_2d_to_location_3d(region, region_3d, point, self._anchor)
+            for point in (at, at + Vector((1.0, 0.0)))
+        )
+        return SNAP_PIXELS * context.preferences.system.ui_scale * (there - here).length
 
     def _ray(self, context, event):
         """The line of sight through the mouse: (origin, direction)."""
