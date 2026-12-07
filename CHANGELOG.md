@@ -5,6 +5,8 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-07
+
 ### Added
 
 - While you drag a handle of a 2D guide, it snaps to the lines, ends and centers of the other 2D
