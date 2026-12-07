@@ -5,6 +5,8 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-07
+
 ### Changed
 
 - The *2D* guides are added from a single row of buttons.
