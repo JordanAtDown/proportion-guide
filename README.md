@@ -12,7 +12,7 @@ Guides stack like layers, each with its own color, and are adjusted with the mou
 the views facing the object, and can persist while you turn around it, without adding anything to the
 scene.
 
-![Adding line guides on a cube, adjusting them with their handles, then turning the view](marketplace/demo.gif)
+![Each guide in turn on a sculpted head: lines and divisions, circles, a cross, a tilted line, spheres with Loomis sides and a cube](marketplace/demo.gif)
 
 ## Requirements
 
@@ -41,11 +41,10 @@ To update the extension, install the zip of the new version the same way.
 
 ## Getting started
 
-1. Select the object and switch to the front view (`Numpad 1`).
-2. Open the sidebar of the 3D view (`N`), *Sculpt Guides* tab, and add a guide.
-3. Adjust it with its handles; close its padlock in the list to go back to sculpting.
-
-Hover over a button or a handle to see what it does.
+1. Select the object.
+2. Open the sidebar of the 3D view (`N`), go to the **Sculpt Guides** tab and add a guide.
+3. Adjust it with its handles.
+4. Sculpt.
 
 ## What's new
 
