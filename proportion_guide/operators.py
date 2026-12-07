@@ -78,7 +78,6 @@ def _show_usual_views(guide, seen):
     wanted = (*geometry.DEFAULT_VIEWS, seen, geometry.OPPOSITE_VIEW[seen])
     for view in geometry.ALL_VIEWS:
         setattr(guide, f"show_{view.lower()}", view in wanted)
-    guide.all_views = True
 
 
 class _ActiveGuideOperator:
@@ -129,8 +128,6 @@ class PROPORTIONGUIDE_OT_guide_add(bpy.types.Operator):
         # Set here and not as the default, which guides of older files would take.
         guide.free_view = kind.uses_views
         guide.locked = False  # to be placed right away
-        # Written even when the default: what is not is taken for an older file's guide.
-        guide.text_size = settings.text_size
         guide.target = target
         box = box or geometry.default_box(context.scene.cursor.location)
         if kind.uses_views:

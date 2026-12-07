@@ -9,7 +9,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import proportion_guide  # noqa: E402
-from proportion_guide import operators, properties  # noqa: E402
+from proportion_guide import operators  # noqa: E402
 from proportion_guide.core import geometry  # noqa: E402
 
 ops = bpy.ops.proportion_guide
@@ -419,26 +419,6 @@ class GuideTest(unittest.TestCase):
         first.free_distance, first.free_angle = 0.5, 1.0
         self.assertAlmostEqual(second.free_distance, 0.2)
         self.assertAlmostEqual(math.degrees(second.free_angle), 90, places=4)
-
-    def test_guides_of_an_older_file_keep_showing_in_the_same_views(self):
-        guide = self.settings.guides.add()
-        # All that version 1.1 wrote about the views.
-        guide.show_front, guide.show_side, guide.show_top = False, True, False
-        self.settings.text_size = 18  # then shared by all the guides
-        with tempfile.TemporaryDirectory() as directory:
-            path = str(Path(directory) / "older.blend")
-            bpy.ops.wm.save_as_mainfile(filepath=path)
-            bpy.ops.wm.open_mainfile(filepath=path)
-        guide = self.settings.guides[0]
-        self.assertFalse(guide.free_view)
-        self.assertEqual(guide.text_size, 18)
-        shown = (guide.show_back, guide.show_right, guide.show_left, guide.show_bottom)
-        self.assertEqual(shown, (False, True, True, False))
-        self.assertFalse(guide.show_top)
-        # What has been chosen since is left alone.
-        guide.show_left = False
-        properties.upgrade(bpy.context.scene)
-        self.assertFalse(guide.show_left)
 
     def test_saved_with_the_blend_file(self):
         ops.guide_add(axis="HEIGHT", kind="HALF")

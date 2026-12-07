@@ -8,7 +8,6 @@ import math
 import re
 
 import bpy
-from bpy.app.handlers import persistent
 from bpy.props import (
     BoolProperty,
     CollectionProperty,
@@ -21,7 +20,6 @@ from bpy.props import (
 )
 
 from . import kinds, placement
-from .core import geometry
 from .kinds import lines, rounds, spheres
 
 AXES = (
@@ -48,20 +46,6 @@ VIEW_MODES = (
     ("FREE", "Free", "Keep the guide in front of the model while the view is turned away"),
     ("FIXED", "Fixed", "Show the guide only in orthographic views looking straight at it"),
 )
-
-# Until 1.1, one toggle covered both ways of looking along an axis: where each new one comes from.
-FORMER_TOGGLES = {
-    "show_back": "show_front",
-    "show_right": "show_side",
-    "show_left": "show_side",
-    "show_bottom": "show_top",
-}
-
-# The views a guide of each axis could be seen from up to 1.1.
-FORMER_VIEWS = {
-    "HEIGHT": ("FRONT", "BACK", "RIGHT", "LEFT"),
-    "WIDTH": ("FRONT", "BACK", "TOP", "BOTTOM"),
-}
 
 # The names of the axes up to 1.1, which guides of existing files may still carry.
 FORMER_AXIS_LABELS = {"HEIGHT": "Height", "WIDTH": "Width", "DEPTH": "Depth"}
@@ -192,10 +176,6 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
     show_left: _flag("Left")
     show_top: _flag("Top")
     show_bottom: _flag("Bottom")
-    # Set on guides that can be seen from all six views; those of older files could not.
-    all_views: BoolProperty(default=False, options={"HIDDEN"})
-    # No longer used, but read from files saved by older versions.
-    show_side: BoolProperty(default=True, options={"HIDDEN"})
     free_view: BoolProperty(
         name="Persist in Free View",
         description="Keep the guide in front of the model while the view is near one of its views",
@@ -388,8 +368,6 @@ class ProportionGuideSettings(bpy.types.PropertyGroup):
     # Layers: the first guide of the list is drawn over the others.
     guides: CollectionProperty(type=ProportionGuideGuide)
     active_guide_index: IntProperty(name="Active Guide", update=redraw_views)
-    # No longer used, but read from files saved by older versions: each guide has its own size.
-    text_size: IntProperty(default=11, min=6, max=72, options={"HIDDEN"})
     # The shadow and background of the texts are shared by all the guides.
     text_shadow: _flag("Shadow")
     text_background: FloatProperty(
@@ -418,31 +396,6 @@ class ProportionGuideSettings(bpy.types.PropertyGroup):
         return None
 
 
-def upgrade(scene):
-    """Give the guides saved by an older version the settings added since."""
-    settings = scene.proportion_guide
-    for guide in settings.guides:
-        if not guide.is_property_set("text_size"):
-            guide.text_size = settings.text_size
-        for field, former in FORMER_TOGGLES.items():
-            if not guide.is_property_set(field):
-                setattr(guide, field, getattr(guide, former))
-        if not guide.all_views:
-            # Off where the guide never showed: it does not appear there unasked.
-            seen = FORMER_VIEWS.get(guide.axis)
-            for view in geometry.ALL_VIEWS if seen else ():
-                if view not in seen:
-                    setattr(guide, f"show_{view.lower()}", False)
-            guide.all_views = True
-
-
-@persistent
-def upgrade_file(*_args):
-    for scene in bpy.data.scenes:
-        if scene.library is None:
-            upgrade(scene)
-
-
 # Dependencies first: a group must be registered before the one that holds it.
 CLASSES = (ProportionGuideGuide, ProportionGuideSettings)
 
@@ -451,15 +404,9 @@ def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.Scene.proportion_guide = PointerProperty(type=ProportionGuideSettings)
-    bpy.app.handlers.load_post.append(upgrade_file)
-    # The file already open when the extension is updated: data is out of reach while registering.
-    bpy.app.timers.register(upgrade_file, first_interval=0, persistent=True)
 
 
 def unregister():
-    if bpy.app.timers.is_registered(upgrade_file):
-        bpy.app.timers.unregister(upgrade_file)
-    bpy.app.handlers.load_post.remove(upgrade_file)
     del bpy.types.Scene.proportion_guide
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)

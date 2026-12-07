@@ -9,6 +9,11 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 - The tooltip of the tilted line speaks of a slope of the model rather than of the face.
 
+### Removed
+
+- Guides saved by version 1.1 or older are no longer converted when their file is opened: check the
+  views they show in and their text size.
+
 ## [1.4.0] - 2026-12-07
 
 ### Added

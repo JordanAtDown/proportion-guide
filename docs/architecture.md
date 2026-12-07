@@ -56,8 +56,8 @@ No module checks the Blender version. What differs between versions is a method 
 
 - Files save the `kind` of a guide **by its position** in the list. So never change the order of the
   imports in `kinds/__init__.py`: only add at the end.
-- A new property needs a default that does not change old guides. `properties.upgrade` updates the
-  rest, and it is safe to run it more than once.
+- A new property needs a default that does not change old guides. Nothing rewrites the data of a
+  file when it is opened (extensions.blender.org does not accept it).
 - The `proportion_guide` identifier never changes.
 - Guides are not objects of the scene, and computed lines are never saved.
 
