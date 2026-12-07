@@ -1,0 +1,20 @@
+#!/bin/sh
+# Refuses a commit unless `make check` passes. Enabled by `make hooks`.
+# Skip it once with `git commit --no-verify`.
+
+# Git tells a hook which repository is committing. The tests create repositories of their own,
+# which these variables would turn into this one.
+unset $(git rev-parse --local-env-vars)
+
+# The usual folder of uv, missing from the PATH of some editors.
+PATH="$PATH:$HOME/.local/bin"
+
+log=$(mktemp)
+echo "pre-commit: running make check..."
+if make check >"$log" 2>&1; then
+    rm -f "$log"
+    exit 0
+fi
+grep -v '\.\.\. ok$' "$log" | tail -n 40
+echo "pre-commit: make check failed, commit refused. Full output: $log"
+exit 1

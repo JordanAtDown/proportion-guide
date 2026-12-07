@@ -13,7 +13,12 @@ Aucun Blender installé n'est nécessaire pour tester et construire l'extension.
 ```bash
 uv sync      # Ruff et autocomplétion de bpy dans l'éditeur
 make check   # lint, tests, build et anciennes versions
+make hooks   # lance `make check` avant chaque commit
 ```
+
+Le hook [pre-commit](.githooks/pre-commit) refuse le commit si `make check` échoue (une vingtaine
+de secondes). Il vérifie les fichiers tels qu'ils sont sur le disque, y compris les changements non
+ajoutés au commit. Pour s'en passer une fois : `git commit --no-verify`.
 
 Les tests et le build utilisent Blender sous forme de module Python (`bpy`), téléchargé par uv au
 premier lancement, en trois versions (350 à 430 Mo chacune) : 5.3 pour développer, 4.2 LTS, la
@@ -28,6 +33,7 @@ plus cette dernière : elle vient de <https://download.blender.org/pypi/>.
 | `make ci`                     | `lint`, `test`, `build`, `compat`, comme la CI |
 | `make lint`                   | Vérification du code avec Ruff                 |
 | `make format`                 | Corrections et formatage automatiques          |
+| `make hooks`                  | Active le hook pre-commit dans ce clone        |
 | `make test`                   | Tests                                          |
 | `make build`                  | Génère les deux zips dans `dist/`              |
 | `make compat`                 | Tests et zips sur Blender 4.2                  |

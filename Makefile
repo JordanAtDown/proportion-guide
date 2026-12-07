@@ -29,7 +29,7 @@ else
 path = '$(abspath $(1))'
 endif
 
-.PHONY: check ci lint format test validate build compat compat-legacy install notes release clean
+.PHONY: check ci lint format test validate build compat compat-legacy hooks install notes release clean
 
 # Everything, as run before a release.
 check: ci compat-legacy
@@ -68,6 +68,10 @@ compat: build
 compat-legacy: build
 	$(LEGACY_BPY) -m unittest discover -s tests -v
 	$(LEGACY_BPY) tools/check_package.py $(LEGACY_ZIP)
+
+# Has git run `make check` before each commit, in this clone.
+hooks:
+	git config core.hooksPath .githooks
 
 # Installs and enables the extension in your own Blender preferences.
 install: build

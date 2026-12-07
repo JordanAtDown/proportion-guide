@@ -1,10 +1,12 @@
 import contextlib
 import io
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 if sys.version_info < (3, 11):  # tomllib in the release tool, contextlib.chdir here
     raise unittest.SkipTest("the release tool needs Python 3.11")
@@ -25,6 +27,9 @@ class PublishTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
+        # Run from a git hook or `git rebase -x`, git's variables point at this repository.
+        clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        self.enterContext(mock.patch.dict(os.environ, clean, clear=True))
         run("init", "-q", "--bare", "-b", "main", str(root / "remote.git"))
         run("init", "-q", "-b", "main", str(root / "work"))
         self.enterContext(contextlib.chdir(root / "work"))

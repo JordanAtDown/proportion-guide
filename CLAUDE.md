@@ -25,6 +25,7 @@ commit. `.claude/rules/guide-kinds.md` repeats the essentials when you touch the
 make check     # ci + compat-legacy: run it before calling a change done
 make ci        # lint + test + build + compat, exactly what CI runs
 make format    # fix lint and formatting
+make hooks     # enable .githooks/pre-commit, which runs make check before each commit
 make test
 make build     # validate, both zips into dist/, import-check the extension one
 make compat    # tests and zip imports on 4.2
@@ -37,6 +38,8 @@ Single test (`-k` matches on the test name):
 ```bash
 uv run --isolated --no-project --python 3.13 --with bpy==5.3.0 python -B -m unittest discover -s tests -k test_refusals -v
 ```
+
+Do not skip the pre-commit hook (`--no-verify`) unless asked.
 
 **Only when asked**, as these change things outside the repository:
 
