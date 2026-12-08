@@ -9,7 +9,7 @@ inverts the brush.
 | Key             | While a handle is dragged                   | A kind turns it on with           | Guides                       |
 | --------------- | ------------------------------------------- | --------------------------------- | ---------------------------- |
 | `Shift`         | Fine: no steps, no snapping to other guides | `snapped_handles`, `uses_anchors` | all 2D guides                |
-| `Ctrl`          | Free of a symmetry of the guide             | `free_handles`, `drag_free`       | Triangle                     |
+| `Ctrl`          | Free of a symmetry of the guide             | `free_handles`, `drag_free`       | Cube, Sphere, Triangle       |
 | `R`             | Turn the guide, `R` again to go back        | `key_turn_step` (`TurnMixin`)     | Line, Triangle               |
 | `X`, `Y`, `Z`   | Hold the move to an axis of the world       | `axis_handles`                    | Cube, Line, Sphere, Triangle |
 | Release click   | Keep the result                             | nothing: always on                | all                          |

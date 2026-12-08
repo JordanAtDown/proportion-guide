@@ -11,7 +11,7 @@ import math
 
 from .base import Curve, Drawing, Segment, Text, VolumeKind, register
 from .rounds import INNER_LABEL_FIELDS, CenteredMixin, MedianMixin, _unit, screen_basis
-from .sizes import ThreeSizesMixin, diagonal, farthest
+from .sizes import ThreeSizesMixin, diagonal, farthest, per_side
 
 
 def facing_faces(center, half, sight):
@@ -64,11 +64,13 @@ class Cube(MedianMixin, ThreeSizesMixin, CenteredMixin, VolumeKind):
     back_sign = "box"
     # The edges that run along a dimension are the ones that grow with it. The slices only grow
     # with the width and the depth, but move with the height.
-    handle_lines = {
-        "WIDTH": frozenset({"x"}),
-        "DEPTH": frozenset({"y"}),
-        "HEIGHT": frozenset({"z", "cut"}),
-    }
+    handle_lines = per_side(
+        {
+            "WIDTH": frozenset({"x"}),
+            "DEPTH": frozenset({"y"}),
+            "HEIGHT": frozenset({"z", "cut"}),
+        }
+    )
 
     def in_front(self, guide, sight, point, tag):
         center, half = tuple(guide.center), tuple(guide.half_size)

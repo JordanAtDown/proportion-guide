@@ -2,10 +2,10 @@
 """The sphere, which can be stretched into an ellipsoid. Plain Python: no Blender dependency.
 
 It is a volume, seen alike from every direction. Its shape is either a sphere, with a single
-handle that resizes it, or an ellipsoid, with a handle on each of its width, depth and height that
-stretches that one alone; choosing the sphere makes it round again. Its outline is the exact curve
-where the lines of sight touch it; its medians cut it in slices of equal height and its sides can
-be cut off.
+handle that resizes it, or an ellipsoid, with a handle on each of its six sides that stretches its
+width, depth or height alone; choosing the sphere makes it round again. Its outline is the exact
+curve where the lines of sight touch it; its medians cut it in slices of equal height and its sides
+can be cut off.
 """
 
 import math
@@ -26,7 +26,7 @@ from .rounds import (
     screen_basis,
     silhouette,
 )
-from .sizes import ThreeSizesMixin, diagonal, farthest
+from .sizes import ThreeSizesMixin, diagonal, farthest, per_side
 
 SHAPES = (
     ("SPHERE", "Sphere", "A sphere, resized as a whole by a single handle"),
@@ -82,11 +82,13 @@ class Sphere(MedianMixin, SidesMixin, ThreeSizesMixin, CenteredMixin, VolumeKind
     accent_colors = {"side": "side_color"}
     # The width and the depth are the ring and the outline, which pass through their handles; the
     # slices only grow with them. Raising the height changes everything but the widest ring.
-    handle_lines = {
-        "WIDTH": frozenset({"ring", "outline"}),
-        "DEPTH": frozenset({"ring", "outline"}),
-        "HEIGHT": frozenset({"outline", "meridian", "cut", "side"}),
-    }
+    handle_lines = per_side(
+        {
+            "WIDTH": frozenset({"ring", "outline"}),
+            "DEPTH": frozenset({"ring", "outline"}),
+            "HEIGHT": frozenset({"outline", "meridian", "cut", "side"}),
+        }
+    )
 
     def _fit(self, guide, low, high):
         # Round, whatever the proportions of the object: stretching it is up to the user.

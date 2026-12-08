@@ -126,12 +126,14 @@ class CubeTest(unittest.TestCase):
         self.assertEqual(handles["WIDTH"], (2.0, 2.0, 3.0))
         self.assertEqual(handles["DEPTH"], (1.0, 4.0, 3.0))
         self.assertEqual(handles["HEIGHT"], (1.0, 2.0, 6.0))
+        self.assertEqual(handles["WIDTH_LOW"], (0.0, 2.0, 3.0))
+        self.assertEqual(handles["DEPTH_LOW"], (1.0, 0.0, 3.0))
+        self.assertEqual(handles["HEIGHT_LOW"], (1.0, 2.0, 0.0))
 
     def test_a_dimension_along_the_line_of_sight_has_no_handle(self):
-        self.assertEqual(
-            set(self.kind.handles(guide(), FRONT)), {"CENTER", "WIDTH", "HEIGHT", "SIZE"}
-        )
-        self.assertEqual(set(self.kind.handles(guide(), TOP)), {"CENTER", "WIDTH", "DEPTH", "SIZE"})
+        widths = {"CENTER", "WIDTH", "WIDTH_LOW", "SIZE"}
+        self.assertEqual(set(self.kind.handles(guide(), FRONT)), widths | {"HEIGHT", "HEIGHT_LOW"})
+        self.assertEqual(set(self.kind.handles(guide(), TOP)), widths | {"DEPTH", "DEPTH_LOW"})
 
     def test_the_size_handle_is_a_corner_up_and_to_the_right_and_resizes_the_whole_box(self):
         target = guide()
@@ -148,9 +150,9 @@ class CubeTest(unittest.TestCase):
         self.assertEqual(self.kind.snapshot(target), saved)
 
     def test_the_arrows_of_the_handles_follow_the_screen(self):
-        self.assertEqual(self.kind.vertical_grips(guide(), FRONT), {"HEIGHT"})
+        self.assertEqual(self.kind.vertical_grips(guide(), FRONT), {"HEIGHT", "HEIGHT_LOW"})
         # From above, the depth runs up the screen.
-        self.assertEqual(self.kind.vertical_grips(guide(), TOP), {"DEPTH"})
+        self.assertEqual(self.kind.vertical_grips(guide(), TOP), {"DEPTH", "DEPTH_LOW"})
 
     def test_it_is_dragged_in_the_plane_of_the_view(self):
         target = guide()
@@ -173,6 +175,43 @@ class CubeTest(unittest.TestCase):
         self.assertEqual(target.half_size[2], rounds.MIN_RADIUS)
         self.kind.restore(target, saved)
         self.assertEqual((target.center, target.half_size), ([1.0, 2.0, 3.0], [1.0, 2.0, 3.0]))
+
+    def test_a_low_side_dragged_outwards_widens_both_sides(self):
+        target = guide()
+        self.kind.drag(target, FRONT, "WIDTH_LOW", self.kind.snapshot(target), (-0.5, 0.0, 9.0))
+        self.assertEqual((target.center, target.half_size), ([1.0, 2.0, 3.0], [1.5, 2.0, 3.0]))
+
+    def test_ctrl_moves_a_side_alone_and_the_opposite_one_stays(self):
+        target = guide()
+        saved = self.kind.snapshot(target)
+        for handle in sizes.HANDLE_SIDES:
+            axis, way = sizes.HANDLE_SIDES[handle]
+            moved = tuple(way * 1.0 if i == axis else 9.0 for i in range(3))
+            with self.subTest(handle=handle):
+                self.kind.drag_free(target, FRONT, handle, saved, moved)
+                center, half = target.center, target.half_size
+                was_center, was_half = saved
+                opposite = center[axis] - way * half[axis]
+                self.assertEqual(opposite, was_center[axis] - way * was_half[axis])
+                grabbed = center[axis] + way * half[axis]
+                self.assertEqual(grabbed, was_center[axis] + way * (was_half[axis] + 1.0))
+                for other in {0, 1, 2} - {axis}:
+                    self.assertEqual(
+                        (center[other], half[other]), (was_center[other], was_half[other])
+                    )
+
+    def test_a_side_moved_alone_stops_short_of_the_opposite_one(self):
+        target = guide()
+        saved = self.kind.snapshot(target)
+        self.kind.drag_free(target, FRONT, "HEIGHT", saved, (0.0, 0.0, -100.0))
+        self.assertEqual(target.half_size[2], rounds.MIN_RADIUS)
+        self.assertAlmostEqual(target.center[2] - target.half_size[2], 0.0)
+        self.kind.restore(target, saved)
+        self.assertEqual(self.kind.snapshot(target), saved)
+
+    def test_every_side_can_be_freed_of_the_symmetry(self):
+        self.assertEqual(set(self.kind.free_handles), set(sizes.HANDLE_SIDES))
+        self.assertEqual(kinds.get("SPHERE").free_handles, self.kind.free_handles)
 
 
 class CubePlacementTest(unittest.TestCase):

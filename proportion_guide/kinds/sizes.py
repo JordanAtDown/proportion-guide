@@ -3,8 +3,9 @@
 no Blender dependency.
 
 Such a volume is a center and three half sizes, along the axes of the world. It has a handle on
-each dimension, which stretches only that one, and one on a point of its outline, which resizes
-the whole volume. They are dragged in the plane facing the view.
+each of its six sides, which stretches its dimension alone, on both sides of the center or, with
+Ctrl, on that side only; and one on a point of its outline, which resizes the whole volume. They
+are dragged in the plane facing the view.
 """
 
 import math
@@ -20,8 +21,16 @@ from .rounds import (
     screen_basis,
 )
 
-# The handle of each dimension, and the axis of the world it is on.
-HANDLE_AXES = {"WIDTH": 0, "DEPTH": 1, "HEIGHT": 2}
+# The handle of each side: the axis of the world it is on, and which way from the center. The names
+# without `_LOW` are the sides towards the positive end of their axis.
+HANDLE_SIDES = {
+    "WIDTH": (0, 1),
+    "WIDTH_LOW": (0, -1),
+    "DEPTH": (1, 1),
+    "DEPTH_LOW": (1, -1),
+    "HEIGHT": (2, 1),
+    "HEIGHT_LOW": (2, -1),
+}
 # A handle on an axis this close to the line of sight would sit on the center: it is not shown.
 ALONG_SIGHT = 0.9
 
@@ -32,8 +41,18 @@ def diagonal(sight):
     return _unit(_add(right, up))
 
 
+def _dimension(handle):
+    """The dimension the handle of a side changes: "WIDTH", "DEPTH" or "HEIGHT"."""
+    return handle.removesuffix("_LOW")
+
+
 def _axis(index):
     return tuple(1.0 if i == index else 0.0 for i in range(3))
+
+
+def per_side(by_dimension):
+    """What is said for each dimension, said for the handles of both its sides."""
+    return {key: by_dimension[_dimension(key)] for key in HANDLE_SIDES}
 
 
 def farthest(points, direction):
@@ -49,11 +68,13 @@ class ThreeSizesMixin:
 
     handle_help = {
         "CENTER": "Drag to move the guide",
-        "WIDTH": "Drag to change the width of the guide",
-        "DEPTH": "Drag to change the depth of the guide",
-        "HEIGHT": "Drag to change the height of the guide",
+        **{
+            key: f"Drag to change the {_dimension(key).lower()} of the guide. Ctrl: this side only"
+            for key in HANDLE_SIDES
+        },
         "SIZE": "Drag to resize the whole guide",
     }
+    free_handles = dict.fromkeys(HANDLE_SIDES, ("this side only", "both sides"))
 
     def size_anchor(self, guide, sight):
         """Where the handle of the whole size is: a point of the volume seen up and to the right of
@@ -79,10 +100,10 @@ class ThreeSizesMixin:
         center, half = tuple(guide.center), tuple(guide.half_size)
         towards = _unit(sight.direction)
         found = {"CENTER": center}
-        for key, index in HANDLE_AXES.items():
+        for key, (index, way) in HANDLE_SIDES.items():
             axis = _axis(index)
             if abs(_dot(axis, towards)) < ALONG_SIGHT:
-                found[key] = _add(center, _times(axis, half[index]))
+                found[key] = _add(center, _times(axis, way * half[index]))
         anchor = self.size_anchor(guide, sight)
         if anchor is not None:
             found["SIZE"] = anchor
@@ -92,7 +113,7 @@ class ThreeSizesMixin:
         right, up = screen_basis(sight.direction)
         return frozenset(
             key
-            for key, index in HANDLE_AXES.items()
+            for key, (index, _way) in HANDLE_SIDES.items()
             if abs(_dot(_axis(index), up)) > abs(_dot(_axis(index), right))
         )
 
@@ -107,9 +128,22 @@ class ThreeSizesMixin:
         if handle == "SIZE":
             self._resize(guide, sight, moved)
             return
-        index = HANDLE_AXES[handle]
+        index, way = HANDLE_SIDES[handle]
+        self._stretch(guide, index, way * moved[index])
+
+    def drag_free(self, guide, sight, handle, saved, moved):
+        self.restore(guide, saved)
+        index, way = HANDLE_SIDES[handle]
+        before = guide.half_size[index]
+        self._stretch(guide, index, way * moved[index] / 2)
+        # The center goes with the side dragged, so that the opposite one stays where it is.
+        center = list(guide.center)
+        center[index] += way * (guide.half_size[index] - before)
+        guide.center = center
+
+    def _stretch(self, guide, index, more):
         half = list(guide.half_size)
-        half[index] = max(MIN_RADIUS, half[index] + moved[index])
+        half[index] = max(MIN_RADIUS, half[index] + more)
         guide.half_size = half
 
     def _resize(self, guide, sight, moved):

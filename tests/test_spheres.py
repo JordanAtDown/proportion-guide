@@ -150,8 +150,10 @@ class SphereTest(unittest.TestCase):
         self.assertEqual(handles["DEPTH"], (1.0, 4.0, 3.0))
         self.assertEqual(handles["HEIGHT"], (1.0, 2.0, 6.0))
         # In front the depth is along the line of sight: its handle would be on the center.
+        self.assertEqual(handles["WIDTH_LOW"], (-3.0, 2.0, 3.0))
         self.assertEqual(
-            set(self.kind.handles(guide(), FRONT)), {"CENTER", "WIDTH", "HEIGHT", "SIZE"}
+            set(self.kind.handles(guide(), FRONT)),
+            {"CENTER", "WIDTH", "WIDTH_LOW", "HEIGHT", "HEIGHT_LOW", "SIZE"},
         )
 
     def test_a_handle_changes_only_its_dimension_and_the_drag_can_be_cancelled(self):
@@ -285,7 +287,7 @@ class SphereTest(unittest.TestCase):
 
     def test_the_width_and_the_depth_stress_the_ring_and_the_outline(self):
         drawing = self.drawn()
-        for handle in ("WIDTH", "DEPTH"):
+        for handle in ("WIDTH", "WIDTH_LOW", "DEPTH", "DEPTH_LOW"):
             linked, _others = drawing.stressed(self.kind.lines_of(handle))
             self.assertEqual([curve.tag for curve in linked.curves], ["outline", "ring"])
         for handle in ("SIZE", "CENTER"):

@@ -144,9 +144,13 @@ class RegistryTest(unittest.TestCase):
                 self.assertEqual(kind.snapped_handles, wanted)
                 self.assertLessEqual(set(kind.snapped_handles), set(kind.handle_help))
 
-    def test_only_the_corners_of_a_triangle_can_be_freed(self):
+    def test_only_the_corners_of_a_triangle_and_the_sides_of_a_volume_can_be_freed(self):
         freed = {kind.id: set(kind.free_handles) for kind in kinds.all_kinds() if kind.free_handles}
-        self.assertEqual(freed, {"TRIANGLE": {"LEFT_END", "RIGHT_END", "TIP"}})
+        sides = {f"{size}{end}" for size in ("WIDTH", "DEPTH", "HEIGHT") for end in ("", "_LOW")}
+        self.assertEqual(
+            freed,
+            {"TRIANGLE": {"LEFT_END", "RIGHT_END", "TIP"}, "SPHERE": sides, "CUBE": sides},
+        )
 
     def test_default_names(self):
         self.assertEqual(kinds.get("THIRDS").default_name("Horizontal"), "Horizontal Thirds")
@@ -168,8 +172,11 @@ class RegistryTest(unittest.TestCase):
                 "CENTER",
                 "RADIUS",
                 "WIDTH",
+                "WIDTH_LOW",
                 "DEPTH",
+                "DEPTH_LOW",
                 "HEIGHT",
+                "HEIGHT_LOW",
                 "SIZE",
                 "LENGTH",
                 "TOP",

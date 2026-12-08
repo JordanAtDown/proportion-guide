@@ -34,7 +34,7 @@ Kinds also share code through mixins:
 | `CenteredMixin`   | a center and a size: place and follow | all except lines                  |
 | `PlaneMixin`      | lies in the plane of the view         | `Circle`, `Triangle`, `PivotKind` |
 | `TurnMixin`       | turns with R                          | `Triangle`, `PivotKind`           |
-| `ThreeSizesMixin` | width, depth, height and their grips  | `Sphere`, `Cube`                  |
+| `ThreeSizesMixin` | width, depth, height, a grip per side | `Sphere`, `Cube`                  |
 | `MedianMixin`     | horizontal cuts                       | `Sphere`, `Cube`                  |
 | `SidesMixin`      | sides cut off (Loomis method)         | `Sphere`                          |
 

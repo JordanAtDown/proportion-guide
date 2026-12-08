@@ -5,6 +5,12 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+### Changed
+
+- A cube, and a sphere shaped as an ellipsoid, have a grip on each of their six sides. Dragging one
+  changes both opposite sides, as before; hold Ctrl to move that side alone, the opposite one staying
+  where it is.
+
 ## [1.8.0] - 2026-12-08
 
 ### Added
