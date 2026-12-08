@@ -5,6 +5,8 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-08
+
 ### Added
 
 - Filters beside the list of guides, one for each view: a 3D view then only lists and shows the 2D
