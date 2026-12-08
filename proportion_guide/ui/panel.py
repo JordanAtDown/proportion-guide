@@ -192,6 +192,12 @@ class PROPORTIONGUIDE_PT_guide(_ActiveGuidePanel, bpy.types.Panel):
             for side in geometry.VIEWS[guide.axis]:
                 icon = _icon(f"view.{side}")
                 row.prop(guide, f"show_{side.lower()}", text="", icon_value=icon, toggle=True)
+            row.operator(
+                "proportion_guide.guide_all_views",
+                text="",
+                icon_value=_icon(f"view.{listing.ALL}"),
+                depress=all(geometry.shown(guide, side) for side in geometry.VIEWS[guide.axis]),
+            )
 
         # Guides of the depth only, from older files, run one way or the other with the view.
         seen = view.side(view.direction(context.space_data.region_3d))

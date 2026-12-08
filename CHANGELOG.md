@@ -5,6 +5,11 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+### Added
+
+- A button after the views of *Shown In*, with the icon of the *All* filter: it shows a 2D guide in
+  every view at once.
+
 ### Changed
 
 - A cube, and a sphere shaped as an ellipsoid, have a grip on each of their six sides. Dragging one

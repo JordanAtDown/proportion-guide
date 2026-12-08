@@ -345,6 +345,25 @@ class PROPORTIONGUIDE_OT_guide_isosceles(_ActiveGuideOperator, bpy.types.Operato
         return {"FINISHED"}
 
 
+class PROPORTIONGUIDE_OT_guide_all_views(_ActiveGuideOperator, bpy.types.Operator):
+    """Show the guide in every view"""
+
+    bl_idname = "proportion_guide.guide_all_views"
+    bl_label = "All Views"
+
+    @classmethod
+    def poll(cls, context):
+        guide = context.scene.proportion_guide.active_guide
+        return guide is not None and kinds.of(guide).uses_views
+
+    def execute(self, context):
+        guide = context.scene.proportion_guide.active_guide
+        for view in geometry.VIEWS[guide.axis]:
+            setattr(guide, f"show_{view.lower()}", True)
+        redraw_views()
+        return {"FINISHED"}
+
+
 class PROPORTIONGUIDE_OT_set_all_visible(_ActiveGuideOperator, bpy.types.Operator):
     """Show or hide every guide in this 3D view"""
 
@@ -405,6 +424,7 @@ CLASSES = (
     PROPORTIONGUIDE_OT_guide_center,
     PROPORTIONGUIDE_OT_guide_fade_back,
     PROPORTIONGUIDE_OT_guide_isosceles,
+    PROPORTIONGUIDE_OT_guide_all_views,
     PROPORTIONGUIDE_OT_set_all_visible,
     PROPORTIONGUIDE_OT_list_filter,
 )

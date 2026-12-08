@@ -389,6 +389,18 @@ class GuideTest(unittest.TestCase):
         ops.guide_add(kind="CIRCLE")
         self.assertFalse(ops.guide_isosceles.poll())
 
+    def test_a_flat_guide_can_be_shown_in_every_view_at_once(self):
+        ops.guide_add(kind="CIRCLE")
+        guide = self.settings.active_guide
+        guide.show_front = False
+        self.assertEqual({"FINISHED"}, ops.guide_all_views())
+        self.assertTrue(all(geometry.shown(guide, view) for view in geometry.ALL_VIEWS))
+        # Clicking it again takes no view away.
+        ops.guide_all_views()
+        self.assertTrue(all(geometry.shown(guide, view) for view in geometry.ALL_VIEWS))
+        ops.guide_add(kind="CUBE")  # seen from everywhere: it has no views to choose
+        self.assertFalse(ops.guide_all_views.poll())
+
     def test_a_cross_is_a_flat_guide_with_two_arms(self):
         self.add_cube()
         ops.guide_add(kind="CROSS")
