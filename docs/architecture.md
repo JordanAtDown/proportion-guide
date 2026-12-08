@@ -11,11 +11,11 @@ All are in `proportion_guide/`. An arrow means "uses".
 flowchart TD
     subgraph blender [with bpy]
         ui["ui/<br/>drawing, handles, panel"]
-        data["properties · operators · placement · viewports<br/>data, actions, object following, display of each 3D view"]
+        data["properties · operators · placement · view_store · viewports<br/>data, actions, object following, choices of each 3D view"]
     end
     subgraph pure [without bpy, testable]
         kinds["kinds/<br/>the kinds of guides"]
-        core["core/<br/>geometry, views, screen, icons, shortcuts"]
+        core["core/<br/>geometry, views, choices of a view, screen, icons, shortcuts"]
     end
     ui --> data
     ui --> kinds
@@ -48,16 +48,23 @@ its shape without moving it) does not move the guides.
 
 ## What each 3D view shows
 
-The guides and their settings belong to the scene. Only **which guides are shown** belongs to a 3D
-view (`viewports`, with the rules in `core/visibility`):
+The guides and their settings belong to the scene. A 3D view only keeps its own **choices**, such as
+which guides it shows. [state.md](state.md) says what belongs where.
+
+| Module         | Its part                                                                |
+| -------------- | ----------------------------------------------------------------------- |
+| `core/choices` | What a view keeps (`ViewChoices`). Rules: `core/visibility`, `listing`  |
+| `view_store`   | Where it is kept. It knows nothing of the meaning of the choices        |
+| `viewports`    | What the extension asks: does this view show, or list, this guide?      |
 
 - A view that chose nothing shows the guides whose `visible` flag is on.
 - The eye, *Show All* and *Hide All* change one view, and not the flag.
+- The filters beside the list keep the guides of some views: a view neither lists nor draws the
+  others. They leave the eyes as they are.
 - The choices of a view are saved **in the scene**, under the id of the view, so that undo restores
   them.
 - Blender stores no property on a 3D view. The ids are kept in memory by view, and written on the
   screens of the file when it is saved, with the place of each view there.
-- A new view (split off, or in a new window) has chosen nothing.
 
 ## Blender versions
 

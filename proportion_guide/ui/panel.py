@@ -4,8 +4,8 @@
 import bpy
 import bpy.utils.previews
 
-from .. import kinds
-from ..core import geometry, pictograms, view
+from .. import kinds, viewports
+from ..core import geometry, listing, pictograms, view
 from ..properties import ORIENTATIONS
 from .compat import blender
 
@@ -46,6 +46,21 @@ class PROPORTIONGUIDE_UL_guides(bpy.types.UIList):
         eye = "HIDE_OFF" if item.shown_here else "HIDE_ON"
         row.prop(item, "shown_here", text="", icon=eye, emboss=False)
 
+    def filter_items(self, context, data, propname):
+        """The filters of this 3D view, with Blender's own search and sorting by name."""
+        guides = getattr(data, propname)
+        helper = bpy.types.UI_UL_list
+        shown = self.bitflag_filter_item
+        named = helper.filter_items_by_name(self.filter_name, shown, guides)
+        flags = []  # all the rows
+        if named or viewports.filters(context.space_data, data):
+            listed = viewports.listed(context.space_data, data)
+            inverted = self.use_filter_invert
+            flipped = blender.flips_list_flags(inverted)
+            flags = listing.row_flags(listed, named, inverted, flipped, shown)
+        order = helper.sort_items_by_name(guides) if self.use_filter_sort_alpha else []
+        return flags, order
+
 
 class _SidebarPanel:
     bl_space_type = "VIEW_3D"
@@ -78,14 +93,30 @@ class PROPORTIONGUIDE_PT_guides(_SidebarPanel, bpy.types.Panel):
             "guides",
             settings,
             "active_guide_index",
-            rows=5,
+            rows=10,  # as high as the buttons beside
         )
         buttons = row.column(align=True)
-        buttons.operator("proportion_guide.guide_remove", text="", icon="REMOVE")
-        buttons.separator()
-        buttons.operator("proportion_guide.guide_move", text="", icon="TRIA_UP").direction = "UP"
-        move_down = buttons.operator("proportion_guide.guide_move", text="", icon="TRIA_DOWN")
+        actions = buttons.column(align=True)
+        # Not on a guide the list leaves out.
+        listed = viewports.listed(context.space_data, settings)
+        active = settings.active_guide_index
+        actions.enabled = settings.active_guide is not None and listed[active]
+        actions.operator("proportion_guide.guide_remove", text="", icon="REMOVE")
+        actions.separator()
+        actions.operator("proportion_guide.guide_move", text="", icon="TRIA_UP").direction = "UP"
+        move_down = actions.operator("proportion_guide.guide_move", text="", icon="TRIA_DOWN")
         move_down.direction = "DOWN"
+
+        buttons.separator()
+        chosen = viewports.filters(context.space_data, settings)
+        for name in listing.FILTERS:
+            button = buttons.operator(
+                "proportion_guide.list_filter",
+                text="",
+                icon_value=_icon(f"view.{name}"),
+                depress=name in chosen if chosen else name == listing.ALL,
+            )
+            button.view_filter = name
 
         row = layout.row(align=True)
         row.operator("proportion_guide.set_all_visible", text="Show All").visible = True

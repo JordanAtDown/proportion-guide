@@ -5,7 +5,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty
 
 from . import kinds, placement, viewports
-from .core import geometry
+from .core import geometry, listing
 from .core.view import direction, side
 from .kinds import lines
 from .properties import (
@@ -27,6 +27,19 @@ PALETTE = (
     (0.96, 0.45, 0.71),  # pink
     (0.98, 0.57, 0.24),  # orange
     (0.98, 0.80, 0.08),  # yellow
+)
+
+
+# The buttons of the filters: (key, name, what it does).
+FILTERS = tuple(
+    (
+        key,
+        key.title(),
+        "Show all the guides"
+        if key == listing.ALL
+        else f"Show the 2D guides of the {key.lower()} view. Click again to remove this view",
+    )
+    for key in listing.FILTERS
 )
 
 
@@ -144,6 +157,9 @@ class PROPORTIONGUIDE_OT_guide_add(bpy.types.Operator):
         space = _view_3d(context)
         if space:  # even where all the others were hidden
             viewports.show(space, guide, True)
+            # A new guide is never left out of the list it was added from.
+            if not viewports.listed(space, settings)[0]:
+                viewports.set_filters(space, settings, ())
         redraw_views()
         return {"FINISHED"}
 
@@ -226,7 +242,10 @@ class PROPORTIONGUIDE_OT_guide_remove(_ActiveGuideOperator, bpy.types.Operator):
         settings = context.scene.proportion_guide
         index = settings.active_guide_index
         settings.guides.remove(index)
-        settings.active_guide_index = max(0, min(index, len(settings.guides) - 1))
+        near = listing.nearest(viewports.listed(_view_3d(context), settings), index)
+        if near is None:
+            near = max(0, min(index, len(settings.guides) - 1))
+        settings.active_guide_index = near
         redraw_views()
         return {"FINISHED"}
 
@@ -244,8 +263,10 @@ class PROPORTIONGUIDE_OT_guide_move(_ActiveGuideOperator, bpy.types.Operator):
     def execute(self, context):
         settings = context.scene.proportion_guide
         index = settings.active_guide_index
-        target = index + (-1 if self.direction == "UP" else 1)
-        if not 0 <= target < len(settings.guides):
+        # Past the guides the list leaves out: the move is seen in the list.
+        listed = viewports.listed(_view_3d(context), settings)
+        target = listing.neighbour(listed, index, -1 if self.direction == "UP" else 1)
+        if target is None:
             return {"CANCELLED"}
         settings.guides.move(index, target)
         settings.active_guide_index = target
@@ -343,6 +364,37 @@ class PROPORTIONGUIDE_OT_set_all_visible(_ActiveGuideOperator, bpy.types.Operato
         return {"FINISHED"}
 
 
+class PROPORTIONGUIDE_OT_list_filter(bpy.types.Operator):
+    """Show only the guides of some views, in this 3D view"""
+
+    bl_idname = "proportion_guide.list_filter"
+    bl_label = "Filter Guides"
+    bl_options = {"UNDO"}
+
+    view_filter: EnumProperty(name="Filter", items=FILTERS)
+
+    @classmethod
+    def poll(cls, context):
+        return _view_3d(context) is not None
+
+    @classmethod
+    def description(cls, context, properties):
+        return next(text for key, _label, text in FILTERS if key == properties.view_filter)
+
+    def execute(self, context):
+        space = _view_3d(context)
+        settings = context.scene.proportion_guide
+        chosen = viewports.filters(space, settings)
+        viewports.set_filters(space, settings, listing.clicked(chosen, self.view_filter))
+        # The settings shown below the list are those of a guide it has.
+        listed = viewports.listed(space, settings)
+        index = settings.active_guide_index
+        if any(listed) and not (settings.active_guide and listed[index]):
+            settings.active_guide_index = listed.index(True)
+        redraw_views()
+        return {"FINISHED"}
+
+
 CLASSES = (
     PROPORTIONGUIDE_OT_guide_add,
     PROPORTIONGUIDE_OT_guide_direction,
@@ -354,6 +406,7 @@ CLASSES = (
     PROPORTIONGUIDE_OT_guide_fade_back,
     PROPORTIONGUIDE_OT_guide_isosceles,
     PROPORTIONGUIDE_OT_set_all_visible,
+    PROPORTIONGUIDE_OT_list_filter,
 )
 
 

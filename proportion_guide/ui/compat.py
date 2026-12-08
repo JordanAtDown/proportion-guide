@@ -23,6 +23,11 @@ class Blender(ABC):
     def titled_fields(self, column, data, heading, fields):
         """Text fields in a column headed `heading`, told apart by their titles: (name, title)."""
 
+    @abstractmethod
+    def flips_list_flags(self, inverted):
+        """Whether Blender flips the flags a list filters its rows with, its search being
+        `inverted` or not."""
+
 
 class Blender36(Blender):
     """Text fields have no hint inside them: titles are written beside them."""
@@ -44,6 +49,9 @@ class Blender36(Blender):
                 row.label(text=title)
             row.prop(data, name, text="")
 
+    def flips_list_flags(self, inverted):
+        return inverted
+
 
 class Blender41(Blender36):
     """Text fields show a hint while empty."""
@@ -58,8 +66,17 @@ class Blender41(Blender36):
             self.hinted_field(column, data, name, title)
 
 
+class Blender45(Blender41):
+    """A list filtering its rows inverts its search by itself."""
+
+    since = (4, 5, 0)
+
+    def flips_list_flags(self, inverted):
+        return False
+
+
 # Newest first.
-GENERATIONS = (Blender41, Blender36)
+GENERATIONS = (Blender45, Blender41, Blender36)
 
 
 def for_version(version):

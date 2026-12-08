@@ -14,6 +14,7 @@ Read the one matching your task before changing code:
 - `docs/architecture.md`: folders, direction of dependencies, the path of a guide to the screen.
 - `docs/guide-kinds.md`: the `GuideKind` abstraction and the checklist to add a kind of guide.
 - `docs/shortcuts.md`: the keys, and one way for each action on every guide (turning is `R`...).
+- `docs/state.md`: where a setting is kept (guide, scene, 3D view...), before adding one.
 
 A change to the structure or to the contract of a base class updates them in the same commit.
 

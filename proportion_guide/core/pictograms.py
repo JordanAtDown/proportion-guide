@@ -201,6 +201,8 @@ ICONS = {
     "direction.HORIZONTAL": _DIRECTION,
     "direction.VERTICAL": _transposed(_DIRECTION),
     **{f"view.{view}": _view_cube(view) for view in _FACES},
+    # Seen from everywhere: every face of the cube lit.
+    "view.ALL": [(_shrunk(_face(name), 0.84), _LIT) for name in _SEEN],
     **{f"bar.HORIZONTAL.{side}": shapes for side, shapes in _BARS.items()},
     **{f"bar.VERTICAL.{side}": _transposed(shapes) for side, shapes in _BARS.items()},
 }

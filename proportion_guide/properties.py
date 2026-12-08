@@ -135,7 +135,7 @@ def _view_3d():
 
 def _get_shown_here(guide):
     space = _view_3d()
-    return viewports.shows(space, guide) if space else guide.visible
+    return viewports.eye(space, guide) if space else guide.visible
 
 
 def _set_shown_here(guide, value):
@@ -445,7 +445,7 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
 
 
 class ProportionGuideView(bpy.types.PropertyGroup):
-    """What was chosen in one 3D view, named by the id of the view: see `viewports`."""
+    """What was chosen in one 3D view, named by the id of the view: see `view_store`."""
 
     choices: StringProperty(options={"HIDDEN"})
 

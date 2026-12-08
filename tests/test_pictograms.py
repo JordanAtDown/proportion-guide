@@ -6,7 +6,7 @@ import bpy  # noqa: F401  (must be loaded before the extension)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from proportion_guide.core import geometry, pictograms  # noqa: E402
+from proportion_guide.core import geometry, listing, pictograms  # noqa: E402
 
 
 class RasterTest(unittest.TestCase):
@@ -27,6 +27,8 @@ class RasterTest(unittest.TestCase):
         self.assertEqual(len(drawn), len(pictograms.ICONS))
         for view in geometry.NORMAL_INDEX:
             self.assertIn(f"view.{view}", pictograms.ICONS)
+        for name in listing.FILTERS:
+            self.assertIn(f"view.{name}", pictograms.ICONS)
 
 
 if __name__ == "__main__":

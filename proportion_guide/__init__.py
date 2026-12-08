@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Sculpt Guides extension for Blender."""
 
-from . import operators, placement, properties, viewports
+from . import operators, placement, properties, view_store
 from .ui import draw, handles, panel
 
 # The data first: the other modules rely on it.
-_MODULES = (properties, viewports, placement, operators, handles, panel, draw)
+_MODULES = (properties, view_store, placement, operators, handles, panel, draw)
 
 
 def register():

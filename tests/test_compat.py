@@ -41,9 +41,17 @@ class CompatTest(unittest.TestCase):
             ((3, 6, 0), compat.Blender36),
             ((4, 0, 2), compat.Blender36),
             ((4, 1, 0), compat.Blender41),
-            ((5, 3, 0), compat.Blender41),
+            ((4, 4, 3), compat.Blender41),
+            ((4, 5, 0), compat.Blender45),
+            ((5, 3, 0), compat.Blender45),
         ):
             self.assertIs(type(compat.for_version(version)), generation, version)
+
+    def test_blender_flips_the_rows_of_an_inverted_search_before_4_5(self):
+        for version, flips in (((3, 6, 0), True), ((4, 2, 0), True), ((4, 5, 0), False)):
+            blender = compat.for_version(version)
+            self.assertEqual(blender.flips_list_flags(True), flips, version)
+            self.assertFalse(blender.flips_list_flags(False), version)
 
     def test_titles_are_hints_where_blender_has_them(self):
         self.assertEqual(

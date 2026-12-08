@@ -7,6 +7,10 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ### Added
 
+- Filters beside the list of guides, one for each view: a 3D view then only lists and shows the 2D
+  guides of the views you tick. Tick several to add them up. Volumes come back with all six views
+  ticked, or with *All*, which is ticked to start with and shows every guide. Each 3D view has its
+  own filters.
 - A *Triangle* guide, in the *2D* row. It is added isosceles and closed; untick *Closed* to leave it
   open at its base. A grip at the end of each side changes the angle and length of both sides, or of
   that side alone while you hold Ctrl until you release the mouse. A grip at the tip raises or lowers
