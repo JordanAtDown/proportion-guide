@@ -5,6 +5,8 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-08
+
 ### Changed
 
 - Showing and hiding guides applies to one 3D view only: the eye of a guide, *Show All* and *Hide
