@@ -43,8 +43,8 @@ class PROPORTIONGUIDE_UL_guides(bpy.types.UIList):
         row.prop(item, "name", text="", emboss=False)
         lock = "DECORATE_LOCKED" if item.locked else "DECORATE_UNLOCKED"
         row.prop(item, "locked", text="", icon=lock, emboss=False)
-        eye = "HIDE_OFF" if item.visible else "HIDE_ON"
-        row.prop(item, "visible", text="", icon=eye, emboss=False)
+        eye = "HIDE_OFF" if item.shown_here else "HIDE_ON"
+        row.prop(item, "shown_here", text="", icon=eye, emboss=False)
 
 
 class _SidebarPanel:

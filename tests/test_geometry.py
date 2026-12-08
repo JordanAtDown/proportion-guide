@@ -88,8 +88,7 @@ class LineTest(unittest.TestCase):
             ["Chin", "Nose", "Brows", "Mouth", "", "Eyes", "Hairline"],
         )
 
-    def test_hidden_guide_or_view(self):
-        self.assertEqual(lines.guide_lines(guide(visible=False), "FRONT"), [])
+    def test_hidden_view(self):
         self.assertEqual(lines.guide_lines(guide(show_right=False), "RIGHT"), [])
 
 

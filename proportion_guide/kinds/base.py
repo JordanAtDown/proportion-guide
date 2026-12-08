@@ -340,7 +340,7 @@ class VolumeKind(GuideKind, ABC):
     uses_back = True
 
     def sight(self, guide, direction, eye):
-        return Sight(None, direction, eye) if guide.visible else None
+        return Sight(None, direction, eye)
 
     def split_back(self, guide, sight, drawing):
         return drawing.split(lambda point, tag: self.in_front(guide, sight, point, tag))

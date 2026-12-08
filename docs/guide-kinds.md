@@ -41,7 +41,7 @@ Kinds also share code through mixins:
 | A kind...             | with                                                     |
 | --------------------- | -------------------------------------------------------- |
 | says who it is        | `id` (saved in files), `label`, `description`, `family`  |
-| says if it is visible | `sight` (already written in `FlatKind` and `VolumeKind`) |
+| says where it shows   | `sight` (already written in `FlatKind` and `VolumeKind`) |
 | places itself         | `frame`, `recenter`, `follow`                            |
 | draws itself          | `drawing`, `label_fields`, `label_titles`                |
 | has a far side        | `split_back`; volumes only write `in_front`              |
@@ -77,7 +77,7 @@ flowchart LR
     drawing --> draw[ui/draw.py]
 ```
 
-When the far side of a guide is faded, `split_back` cuts the `Drawing` in two: front and back. For a
+A kind does not know whether its guide is hidden: `viewports.sight` answers `None` for a guide that\nthe 3D view hides, and asks the kind otherwise.\n\nWhen the far side of a guide is faded, `split_back` cuts the `Drawing` in two: front and back. For a
 volume (`uses_back`), `in_front` says on which side a point is, from the shape of the guide only. The
 front is drawn on top of the model. The back is drawn in the scene, and is faded only where the model
 covers it.

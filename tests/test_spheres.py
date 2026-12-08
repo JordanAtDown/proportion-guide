@@ -58,11 +58,10 @@ class SphereTest(unittest.TestCase):
         self.assertEqual(self.kind.siblings(), [self.kind])
         self.assertEqual(self.kind.axis_handles, {"CENTER"})
 
-    def test_it_is_shown_from_everywhere_while_visible(self):
+    def test_it_is_shown_from_everywhere(self):
         for direction in ((0, -1, 0), (0.3, 0.5, -0.8), (0, 0, 1)):
             sight = self.kind.sight(guide(), direction, None)
             self.assertEqual((sight.side, sight.direction), (None, direction))
-        self.assertIsNone(self.kind.sight(guide(visible=False), (0, -1, 0), None))
 
     def test_seen_straight_its_outline_is_its_section_across_the_view(self):
         seen = self.drawn().curves[0]

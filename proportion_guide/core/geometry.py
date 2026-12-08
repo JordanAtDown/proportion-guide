@@ -50,7 +50,7 @@ _GRAZING = 0.15  # a ray closer to a plane than this sine, about 9 degrees, only
 
 
 def shown(guide, view):
-    return guide.visible and view in VIEWS[guide.axis] and getattr(guide, f"show_{view.lower()}")
+    return view in VIEWS[guide.axis] and getattr(guide, f"show_{view.lower()}")
 
 
 def cross_index(axis, view):

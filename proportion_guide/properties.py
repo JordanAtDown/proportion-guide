@@ -19,7 +19,7 @@ from bpy.props import (
     StringProperty,
 )
 
-from . import kinds, placement
+from . import kinds, placement, viewports
 from .kinds import lines, pivots, rounds, spheres
 
 AXES = (
@@ -128,6 +128,24 @@ def _set_view_mode(guide, value):
     guide.free_view = value == 0
 
 
+def _view_3d():
+    space = bpy.context.space_data
+    return space if space is not None and space.type == "VIEW_3D" else None
+
+
+def _get_shown_here(guide):
+    space = _view_3d()
+    return viewports.shows(space, guide) if space else guide.visible
+
+
+def _set_shown_here(guide, value):
+    space = _view_3d()
+    if space:
+        viewports.show(space, guide, value)
+    else:
+        guide.visible = value
+
+
 def _position(name):
     return FloatProperty(name=name, unit="LENGTH", step=1, precision=3, update=redraw_views)
 
@@ -173,7 +191,18 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
     )
     axis: EnumProperty(name="Axis", items=AXES, default="HEIGHT", update=redraw_views)
     kind: EnumProperty(name="Type", items=KINDS, default="THIRDS", update=_rename_after_kind)
+    # Whether the 3D views show it, until one of them chooses for itself: see `viewports`.
     visible: _flag("Visible")
+    # What tells it from the others for the views, whatever its name and place in the list.
+    uid: StringProperty(options={"HIDDEN"})
+    # The eye of the list. A property rather than an operator: dragging across eyes sets them all.
+    shown_here: BoolProperty(
+        name="Show in This View",
+        description="Show the guide in this 3D view",
+        get=_get_shown_here,
+        set=_set_shown_here,
+        update=redraw_views,
+    )
     # Locked by default: guides of older files show no handles unasked. New guides are unlocked.
     locked: BoolProperty(
         name="Locked",
@@ -393,10 +422,17 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
     )
 
 
+class ProportionGuideView(bpy.types.PropertyGroup):
+    """What was chosen in one 3D view, named by the id of the view: see `viewports`."""
+
+    choices: StringProperty(options={"HIDDEN"})
+
+
 class ProportionGuideSettings(bpy.types.PropertyGroup):
     # Layers: the first guide of the list is drawn over the others.
     guides: CollectionProperty(type=ProportionGuideGuide)
     active_guide_index: IntProperty(name="Active Guide", update=redraw_views)
+    views: CollectionProperty(type=ProportionGuideView)
     # The shadow and background of the texts are shared by all the guides.
     text_shadow: _flag("Shadow")
     text_background: FloatProperty(
@@ -426,7 +462,7 @@ class ProportionGuideSettings(bpy.types.PropertyGroup):
 
 
 # Dependencies first: a group must be registered before the one that holds it.
-CLASSES = (ProportionGuideGuide, ProportionGuideSettings)
+CLASSES = (ProportionGuideGuide, ProportionGuideView, ProportionGuideSettings)
 
 
 def register():

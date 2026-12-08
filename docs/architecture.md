@@ -11,7 +11,7 @@ All are in `proportion_guide/`. An arrow means "uses".
 flowchart TD
     subgraph blender [with bpy]
         ui["ui/<br/>drawing, handles, panel"]
-        data["properties · operators · placement<br/>data, actions, object following"]
+        data["properties · operators · placement · viewports<br/>data, actions, object following, display of each 3D view"]
     end
     subgraph pure [without bpy, testable]
         kinds["kinds/<br/>the kinds of guides"]
@@ -45,6 +45,19 @@ exception: it is drawn in the scene (`POST_VIEW`), where the depth shows what th
 
 The words on the arrows are methods or attributes of the kind. Sculpting the followed object (changing
 its shape without moving it) does not move the guides.
+
+## What each 3D view shows
+
+The guides and their settings belong to the scene. Only **which guides are shown** belongs to a 3D
+view (`viewports`, with the rules in `core/visibility`):
+
+- A view that chose nothing shows the guides whose `visible` flag is on.
+- The eye, *Show All* and *Hide All* change one view, and not the flag.
+- The choices of a view are saved **in the scene**, under the id of the view, so that undo restores
+  them.
+- Blender stores no property on a 3D view. The ids are kept in memory by view, and written on the
+  screens of the file when it is saved, with the place of each view there.
+- A new view (split off, or in a new window) has chosen nothing.
 
 ## Blender versions
 

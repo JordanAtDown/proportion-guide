@@ -5,6 +5,12 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+### Changed
+
+- Showing and hiding guides applies to one 3D view only: the eye of a guide, *Show All* and *Hide
+  All* change the view whose sidebar you use, and the other views keep their guides. It is saved in
+  the .blend file. A view just split off, or opened in a new window, starts with the guides shown.
+
 ## [1.6.0] - 2026-12-07
 
 ### Changed

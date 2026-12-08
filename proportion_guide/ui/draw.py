@@ -11,7 +11,7 @@ import bpy
 import gpu
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 
-from .. import kinds
+from .. import kinds, viewports
 from ..core import screen, view
 from ..kinds.base import Drawing
 from ..properties import redraw_views
@@ -56,7 +56,7 @@ def _guides_in_view(context):
     # The first guide of the list is drawn last, over the others.
     for guide in reversed(context.scene.proportion_guide.guides):
         kind = kinds.of(guide)
-        sight = kinds.sight_of_region(guide, context.region_data)
+        sight = viewports.sight(context, guide)
         if sight:
             drawing, back = kind.drawing(guide, sight), Drawing()
             if guide.fade_back:

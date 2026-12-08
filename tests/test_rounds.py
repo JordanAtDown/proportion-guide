@@ -123,7 +123,6 @@ class CircleTest(unittest.TestCase):
         direction = (0, -1, 0)
         self.assertEqual(self.kind.sight(guide(), direction, None).side, "FRONT")
         self.assertIsNone(self.kind.sight(guide(show_front=False), direction, None))
-        self.assertIsNone(self.kind.sight(guide(visible=False), direction, None))
         # Fixed in a perspective view: it only shows looking straight, in an orthographic one.
         self.assertIsNone(self.kind.sight(guide(), direction, (0, -9, 0)))
         self.assertEqual(

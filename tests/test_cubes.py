@@ -63,12 +63,11 @@ class CubeTest(unittest.TestCase):
         _front, back = self.split(Sight(None, (0, -1, 0), (1.0, 2.0, 3.0)), median="HALF")
         self.assertEqual((back.segments, back.curves), ((), ()))
 
-    def test_it_is_shown_from_everywhere_while_visible(self):
+    def test_it_is_shown_from_everywhere(self):
         for direction in ((0, -1, 0), (0.3, 0.5, -0.8), (0, 0, 1)):
             for eye in (None, (0, 0, 9)):
                 sight = self.kind.sight(guide(), direction, eye)
                 self.assertEqual((sight.side, sight.direction, sight.eye), (None, direction, eye))
-        self.assertIsNone(self.kind.sight(guide(visible=False), (0, -1, 0), None))
 
     def test_it_draws_the_twelve_edges_of_its_box(self):
         drawing = self.kind.drawing(guide(), FRONT)

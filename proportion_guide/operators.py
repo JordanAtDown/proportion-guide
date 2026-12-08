@@ -4,7 +4,7 @@
 import bpy
 from bpy.props import BoolProperty, EnumProperty
 
-from . import kinds, placement
+from . import kinds, placement, viewports
 from .core import geometry
 from .core.view import direction, side
 from .kinds import lines
@@ -43,6 +43,12 @@ def _active_object_box(context):
     return placement.object_box(context.active_object, context.evaluated_depsgraph_get())
 
 
+def _view_3d(context):
+    """The 3D view an operator is run from, None from a script run elsewhere."""
+    space = context.space_data
+    return space if space is not None and space.type == "VIEW_3D" else None
+
+
 def _guide_box(guide, context):
     """The box the guide is placed around; for guides of older files, that of the active object."""
     box = (tuple(guide.box_min), tuple(guide.box_max))
@@ -57,8 +63,8 @@ def _seen_view(context, chosen):
     """The side the user looks from, unless a script chose one."""
     if chosen != "CURRENT":
         return chosen
-    space = context.space_data
-    if space is None or space.type != "VIEW_3D":
+    space = _view_3d(context)
+    if space is None:
         return "FRONT"
     return side(direction(space.region_3d))
 
@@ -134,6 +140,10 @@ class PROPORTIONGUIDE_OT_guide_add(bpy.types.Operator):
         if kind.uses_views:
             _show_usual_views(guide, seen)
         placement.frame(guide, settings.guides, box)
+        viewports.identify(guide)
+        space = _view_3d(context)
+        if space:  # even where all the others were hidden
+            viewports.show(space, guide, True)
         redraw_views()
         return {"FINISHED"}
 
@@ -297,7 +307,7 @@ class PROPORTIONGUIDE_OT_guide_fade_back(_ActiveGuideOperator, bpy.types.Operato
 
 
 class PROPORTIONGUIDE_OT_set_all_visible(_ActiveGuideOperator, bpy.types.Operator):
-    """Show or hide every guide"""
+    """Show or hide every guide in this 3D view"""
 
     bl_idname = "proportion_guide.set_all_visible"
     bl_label = "Show or Hide All"
@@ -305,8 +315,12 @@ class PROPORTIONGUIDE_OT_set_all_visible(_ActiveGuideOperator, bpy.types.Operato
     visible: BoolProperty(name="Visible", default=True)
 
     def execute(self, context):
-        for guide in context.scene.proportion_guide.guides:
-            guide.visible = self.visible
+        space = _view_3d(context)
+        if space:
+            viewports.show_all(space, context.scene.proportion_guide, self.visible)
+        else:  # from a script: what the views that chose nothing follow
+            for guide in context.scene.proportion_guide.guides:
+                guide.visible = self.visible
         redraw_views()
         return {"FINISHED"}
 

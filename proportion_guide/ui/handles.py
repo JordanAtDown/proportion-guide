@@ -13,7 +13,7 @@ from bpy_extras.view3d_utils import (
 )
 from mathutils import Matrix, Vector
 
-from .. import kinds
+from .. import kinds, viewports
 from ..core import geometry, screen
 from ..properties import redraw_views
 from . import paint
@@ -89,11 +89,6 @@ def _grip_size(grip, upright, hovered, scale):
     return width * growth, height * growth, radius * growth
 
 
-def _sight_of(context, guide):
-    """What the current region sees of the guide, None if it is not shown there."""
-    return kinds.sight_of_region(guide, context.region_data)
-
-
 def _active_handles(context):
     """The grips of the active guide in a view: {handle: (position in pixels, upright)}."""
     guide = context.scene.proportion_guide.active_guide
@@ -101,7 +96,7 @@ def _active_handles(context):
     if guide is None or guide.locked:
         return {}
     kind = kinds.of(guide)
-    sight = _sight_of(context, guide)
+    sight = viewports.sight(context, guide)
     points = kind.handles(guide, sight) if sight else {}
     if not points:
         return {}
@@ -291,7 +286,7 @@ def _targets(context, guide, sight):
     for other in context.scene.proportion_guide.guides:
         if other.as_pointer() == guide.as_pointer():
             continue
-        seen = _sight_of(context, other)
+        seen = viewports.sight(context, other)
         if seen and seen.side == sight.side:
             targets.extend(kinds.of(other).anchors(other, seen))
     return targets
@@ -317,7 +312,7 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         if guide is None or context.region_data is None:
             return {"CANCELLED"}
         self._kind = kinds.of(guide)
-        self._sight = _sight_of(context, guide)
+        self._sight = viewports.sight(context, guide)
         points = self._kind.handles(guide, self._sight) if self._sight else {}
         if self.handle not in points:
             return {"CANCELLED"}

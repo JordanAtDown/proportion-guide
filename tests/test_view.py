@@ -29,7 +29,7 @@ def tilted(name, degrees):
 
 def guide(**values):
     shown = {f"show_{name.lower()}": True for name in DIRECTIONS}
-    defaults = dict(axis="HEIGHT", visible=True, free_view=False, free_angle=math.radians(30))
+    defaults = dict(axis="HEIGHT", free_view=False, free_angle=math.radians(30))
     return SimpleNamespace(**(shown | defaults | values))
 
 
@@ -51,7 +51,6 @@ class GuideViewTest(unittest.TestCase):
         self.assertEqual(view.of_guide(guide(), tilted("BACK", 0)), "BACK")
         self.assertIsNone(view.of_guide(guide(axis="DEPTH"), tilted("FRONT", 0)))
         self.assertIsNone(view.of_guide(guide(show_back=False), tilted("BACK", 0)))
-        self.assertIsNone(view.of_guide(guide(visible=False), tilted("BACK", 0)))
 
     def test_only_a_persisting_guide_stays_in_a_turned_view(self):
         turned = tilted("FRONT", 25)
