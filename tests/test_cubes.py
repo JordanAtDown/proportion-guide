@@ -9,8 +9,10 @@ import bpy  # noqa: F401  (must be loaded before the extension)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from proportion_guide import kinds  # noqa: E402
+from proportion_guide.core import pictograms  # noqa: E402
 from proportion_guide.core.view import Sight  # noqa: E402
 from proportion_guide.kinds import cubes, rounds, sizes  # noqa: E402
+from proportion_guide.kinds.base import MedianSetting  # noqa: E402
 
 FRONT = Sight(None, (0, -1, 0), None)
 TOP = Sight(None, (0, 0, -1), None)
@@ -26,6 +28,14 @@ def guide(**values):
         box_max=[0.0, 0.0, 0.0],
         parts=4,
         median="NONE",
+        off_horizontal=False,
+        off_front=False,
+        off_side=False,
+        median_front="NONE",
+        median_side="NONE",
+        parts_front=4,
+        parts_side=4,
+        **{field: "" for cut in cubes.VERTICAL_CUTS for field in cut.labels},
         label_first="",
         label_second="",
         label_third="",
@@ -285,6 +295,152 @@ class StressedLinesTest(unittest.TestCase):
         self.assertEqual(({s.tag for s in linked.segments}, len(linked.curves)), ({"z"}, 1))
         linked, _others = drawing.stressed(self.kind.lines_of("CENTER"))
         self.assertEqual(len(linked.segments), 12)
+
+
+class VerticalMedianTest(unittest.TestCase):
+    kind = kinds.get("CUBE")
+    corner = Sight(None, (-1, 1, -1), None)
+
+    def cuts(self, sight=FRONT, **values):
+        return self.kind.drawing(guide(**values), sight).curves
+
+    def test_the_front_and_back_ones_cut_the_width_and_go_over_top_and_bottom(self):
+        cuts = self.cuts(median_front="THIRDS")
+        self.assertEqual([cut.tag for cut in cuts], ["cut_x", "cut_x"])
+        for cut, x in zip(cuts, (2 / 3, 4 / 3), strict=True):
+            self.assertTrue(cut.closed)
+            for point in cut.points:
+                self.assertAlmostEqual(point[0], x)
+            corners = {point[1:] for point in cut.points}
+            self.assertEqual(corners, {(0.0, 0.0), (4.0, 0.0), (4.0, 6.0), (0.0, 6.0)})
+
+    def test_the_side_ones_cut_the_depth_with_a_count_of_their_own(self):
+        cuts = self.cuts(median_side="CUSTOM", parts_side=4, parts_front=2)
+        self.assertEqual({cut.tag for cut in cuts}, {"cut_y"})
+        self.assertEqual([cut.points[0][1] for cut in cuts], [1.0, 2.0, 3.0])
+
+    def test_a_family_switched_off_is_not_drawn_and_the_others_are(self):
+        chosen = {"median": "HALF", "median_front": "HALF", "median_side": "HALF"}
+        for cut in cubes.CUTS:
+            with self.subTest(family=cut.title):
+                tags = [curve.tag for curve in self.cuts(**chosen, **{cut.off: True})]
+                self.assertEqual(tags, [c.tag for c in cubes.CUTS if c is not cut])
+
+    def test_switched_on_for_the_first_time_a_family_is_cut_in_half(self):
+        target = guide()
+        for cut in cubes.CUTS:
+            self.assertFalse(cubes.is_on(target, cut))
+            cubes.switch(target, cut, True)
+            self.assertTrue(cubes.is_on(target, cut))
+            self.assertEqual(getattr(target, cut.median), "HALF")
+
+    def test_switched_back_on_a_family_finds_its_choice_again(self):
+        target = guide(median_side="THIRDS")
+        cubes.switch(target, cubes.SIDE, False)
+        self.assertEqual((cubes.is_on(target, cubes.SIDE), target.median_side), (False, "THIRDS"))
+        cubes.switch(target, cubes.SIDE, True)
+        self.assertEqual((cubes.is_on(target, cubes.SIDE), target.median_side), (True, "THIRDS"))
+
+    def test_the_sidebar_offers_the_three_families_each_with_its_button(self):
+        target = guide(median_side="CUSTOM")
+        offered = self.kind.median_settings(target)
+        self.assertEqual(
+            [(s.title, s.median, s.parts) for s in offered],
+            [
+                ("Horizontal", "median", ""),
+                ("Front / Back", "median_front", ""),
+                ("Sides", "median_side", "parts_side"),
+            ],
+        )
+        self.assertEqual(
+            [(s.switch, s.icon) for s in offered],
+            [
+                ("medians_horizontal", "direction.HORIZONTAL"),
+                ("medians_front", "view.FRONT"),
+                ("medians_side", "view.RIGHT"),
+            ],
+        )
+        for setting in offered:
+            self.assertIn(setting.icon, pictograms.ICONS)
+
+    def test_a_sphere_keeps_its_single_choice_of_medians(self):
+        (setting,) = kinds.get("SPHERE").median_settings(guide(median="HALF"))
+        self.assertEqual(setting, MedianSetting("Median", "median"))
+
+    def test_every_median_has_a_name_listed_in_the_order_seen(self):
+        target = guide(median="HALF", median_front="THIRDS", median_side="HALF")
+        # The sidebar lists them from the end.
+        self.assertEqual(
+            list(reversed(self.kind.label_titles(target))),
+            ["Name", "Median", "Front 1/3", "Front 2/3", "Side Median"],
+        )
+        self.assertEqual(
+            list(reversed(self.kind.label_fields(target))),
+            [
+                "label_start",
+                "label_first",
+                "label_front_first",
+                "label_front_second",
+                "label_side_first",
+            ],
+        )
+        for cut in cubes.CUTS:
+            cubes.switch(target, cut, False)
+        self.assertEqual(self.kind.label_fields(target), ("label_start",))
+
+    def test_the_name_of_a_vertical_median_is_written_below_it(self):
+        target = guide(median_front="HALF", label_front_first="Nose")
+        (text,) = self.kind.drawing(target, FRONT).texts
+        self.assertEqual((text.text, text.anchor, text.other), ("Nose", (1, 2, 0), (1, 2, 3)))
+
+    def test_a_name_of_a_median_running_across_the_screen_is_written_at_its_left(self):
+        target = guide(median_side="HALF", label_side_first="Ear")
+        (text,) = self.kind.drawing(target, TOP).texts
+        self.assertEqual((text.anchor[:2], text.other[:2]), ((0.0, 2.0), (1.0, 2.0)))
+
+    def test_a_median_seen_face_on_has_no_name(self):
+        target = guide(median_side="HALF", label_side_first="Ear")
+        drawing = self.kind.drawing(target, FRONT)
+        self.assertEqual((len(drawing.curves), drawing.texts), (1, ()))
+
+    def test_a_vertical_median_is_in_front_on_the_faces_seen(self):
+        target = guide(median_front="HALF")
+        front, back = self.kind.split_back(
+            target, self.corner, self.kind.drawing(target, self.corner)
+        )
+        self.assertEqual((len(front.curves), len(back.curves)), (2, 2))
+
+    def test_a_dimension_stresses_the_medians_that_move_with_it(self):
+        target = guide(median="HALF", median_front="HALF", median_side="HALF")
+        drawing = self.kind.drawing(target, FRONT)
+        for handle, tag in (("WIDTH", "cut_x"), ("DEPTH_LOW", "cut_y"), ("HEIGHT", "cut")):
+            linked, _others = drawing.stressed(self.kind.lines_of(handle))
+            self.assertEqual([curve.tag for curve in linked.curves], [tag])
+
+
+class MedianColorTest(unittest.TestCase):
+    kind = kinds.get("CUBE")
+    red, blue = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
+
+    def parts(self, median_color):
+        target = guide(
+            color=self.red,
+            median_color=median_color,
+            median="HALF",
+            median_front="HALF",
+            median_side="HALF",
+        )
+        return self.kind.colored_parts(target, self.kind.drawing(target, FRONT))
+
+    def test_every_median_takes_the_color_chosen_and_the_edges_keep_that_of_the_guide(self):
+        (medians, first), (rest, second) = self.parts(self.blue)
+        self.assertEqual((first, second), (self.blue, self.red))
+        self.assertEqual([curve.tag for curve in medians.curves], ["cut", "cut_x", "cut_y"])
+        self.assertEqual((medians.segments, len(rest.segments), rest.curves), ((), 12, ()))
+
+    def test_in_the_color_of_the_guide_everything_is_painted_together(self):
+        ((drawing, color),) = self.parts(self.red)
+        self.assertEqual((color, len(drawing.segments), len(drawing.curves)), (self.red, 12, 3))
 
 
 class GeometryTest(unittest.TestCase):

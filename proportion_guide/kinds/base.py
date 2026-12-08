@@ -84,6 +84,22 @@ class Text(NamedTuple):
     by_screen: bool = False
 
 
+# The choices offered for medians that have a switch of their own, which stands for "NONE".
+SWITCHED_MEDIANS = ("HALF", "THIRDS", "CUSTOM")
+
+
+class MedianSetting(NamedTuple):
+    """A choice of medians in the sidebar."""
+
+    title: str
+    median: str  # the setting that holds the choice
+    parts: str = ""  # the setting counting its parts, "" if it is not asked
+    # The setting turning these medians on and off, and the name of the icon of its button. Without
+    # one, they are always listed, with "NONE" among the choices.
+    switch: str = ""
+    icon: str = ""
+
+
 def _middle(start, end):
     return tuple((a + b) / 2 for a, b in zip(start, end, strict=True))
 
@@ -154,6 +170,7 @@ class GuideKind(ABC):
     uses_isosceles = False  # a button in the view putting its two sides back as when added
     uses_inner = False  # lines inside it, chosen among a few: none, half, thirds or a cross
     uses_median = False  # medians cutting it in slices, none, half, thirds or a chosen count
+    uses_median_color = False  # a color for its medians, that of the guide until chosen
     uses_shape = False  # a shape chosen between a sphere and an ellipsoid
     uses_sides = False  # its sides cut off by two planes, as in the method of Loomis
     uses_back = False  # a far side, which can be faded
@@ -186,6 +203,22 @@ class GuideKind(ABC):
     # What the names written at the guide are called in the sidebar.
     names_title = "Names"
 
+    def colored_parts(self, guide, drawing):
+        """The lines of a drawing by color: the parts with a color of their own (`accent_colors`),
+        then those left in the color of the guide, as [(drawing, color), ...]."""
+        main = tuple(guide.color)
+        tags = {}
+        for tag, field in self.accent_colors.items():
+            color = tuple(getattr(guide, field))
+            # A color of the guide is painted with the rest, so that no shadow cuts across it.
+            if color != main:
+                tags.setdefault(color, set()).add(tag)
+        parts = []
+        for color, tagged in tags.items():
+            accent, drawing = drawing.stressed(frozenset(tagged))
+            parts.append((accent, color))
+        return [*parts, (drawing, main)]
+
     def siblings(self):
         """The kinds a guide of this kind can be turned into, itself included."""
         return [
@@ -201,6 +234,10 @@ class GuideKind(ABC):
     def has_parts_field(self, guide):
         """Whether the sidebar asks for a count of parts, for this guide."""
         return self.uses_parts
+
+    def median_settings(self, guide):
+        """The choices of medians the sidebar offers for this guide: `MedianSetting`s."""
+        return ()
 
     def has_side_cut(self, guide):
         """Whether the sidebar asks how far its side planes stand, for this guide."""

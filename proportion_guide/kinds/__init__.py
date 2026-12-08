@@ -14,6 +14,7 @@ from . import cubes  # noqa: F401  # isort: skip
 from . import tilts  # noqa: F401  # isort: skip
 from . import triangles  # noqa: F401  # isort: skip
 from .base import (  # noqa: F401
+    SWITCHED_MEDIANS,
     Curve,
     Dimension,
     Drawing,

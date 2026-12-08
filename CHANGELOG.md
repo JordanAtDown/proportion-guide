@@ -9,6 +9,11 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 - A button after the views of *Shown In*, with the icon of the *All* filter: it shows a 2D guide in
   every view at once.
+- Vertical medians on a cube, for the front and back and for the sides. Each of the three families
+  of medians (*Horizontal*, *Front / Back*, *Sides*) has a button that switches it on and off, and its
+  own choice of *Half*, *Thirds* or *Custom*. Every line can be named in *Texts*.
+- A color for the medians of a cube, to tell them from its edges. They keep the color of the guide
+  until you choose one.
 
 ### Changed
 

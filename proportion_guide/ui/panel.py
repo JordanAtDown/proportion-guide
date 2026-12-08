@@ -34,6 +34,28 @@ def _icon_row(layout):
     return row
 
 
+def _median_choice(layout, guide, setting):
+    """A choice of medians: under its title, or under the button switching them on and off."""
+    column = layout.column(align=True)
+    if not setting.switch:
+        column.label(text=setting.title)
+        column.row(align=True).prop(guide, setting.median, expand=True)
+    else:
+        row = column.row(align=True)
+        button = row.row(align=True)
+        button.scale_x = ICON_SCALE
+        icon = _icon(setting.icon)
+        button.prop(guide, setting.switch, text="", icon_value=icon, toggle=True)
+        row.label(text=setting.title)
+        if not getattr(guide, setting.switch):
+            return
+        choices = column.row(align=True)
+        for choice in kinds.SWITCHED_MEDIANS:
+            choices.prop_enum(guide, setting.median, choice)
+    if setting.parts:
+        column.prop(guide, setting.parts)
+
+
 class PROPORTIONGUIDE_UL_guides(bpy.types.UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_property):
         row = layout.row(align=True)
@@ -175,10 +197,12 @@ class PROPORTIONGUIDE_PT_guide(_ActiveGuidePanel, bpy.types.Panel):
             _titled(layout, "Shape").row(align=True).prop(guide, "shape", expand=True)
 
         if kind.uses_median:
-            column = _titled(layout, "Median")
-            column.row(align=True).prop(guide, "median", expand=True)
-            if kind.has_parts_field(guide):
-                column.prop(guide, "parts")
+            if kind.uses_median_color:
+                row = layout.row()
+                row.label(text="Medians")
+                row.prop(guide, "median_color", text="Color")
+            for setting in kind.median_settings(guide):
+                _median_choice(layout, guide, setting)
 
         if kind.uses_sides:
             column = _titled(layout, "Sides")

@@ -29,14 +29,14 @@ classDiagram
 
 Kinds also share code through mixins:
 
-| Mixin             | What it gives                         | Used by                           |
-| ----------------- | ------------------------------------- | --------------------------------- |
-| `CenteredMixin`   | a center and a size: place and follow | all except lines                  |
-| `PlaneMixin`      | lies in the plane of the view         | `Circle`, `Triangle`, `PivotKind` |
-| `TurnMixin`       | turns with R                          | `Triangle`, `PivotKind`           |
-| `ThreeSizesMixin` | width, depth, height, a grip per side | `Sphere`, `Cube`                  |
-| `MedianMixin`     | horizontal cuts                       | `Sphere`, `Cube`                  |
-| `SidesMixin`      | sides cut off (Loomis method)         | `Sphere`                          |
+| Mixin             | What it gives                          | Used by                           |
+| ----------------- | -------------------------------------- | --------------------------------- |
+| `CenteredMixin`   | a center and a size: place and follow  | all except lines                  |
+| `PlaneMixin`      | lies in the plane of the view          | `Circle`, `Triangle`, `PivotKind` |
+| `TurnMixin`       | turns with R                           | `Triangle`, `PivotKind`           |
+| `ThreeSizesMixin` | width, depth, height, a grip per side  | `Sphere`, `Cube`                  |
+| `MedianMixin`     | horizontal cuts (`Cube`: vertical too) | `Sphere`, `Cube`                  |
+| `SidesMixin`      | sides cut off (Loomis method)          | `Sphere`                          |
 
 ## The contract
 
@@ -59,6 +59,8 @@ Kinds also share code through mixins:
 - **Capabilities**: the panel and the operators read them (`uses_bar`, `uses_views`...) instead of
   testing the kind.
   `lines_field` names the setting that counts the lines through a center.
+- **Medians**: `median_settings` lists the choices of medians the panel offers for a guide. A
+  `MedianSetting` with a `switch` is turned on and off by a button of its own.
 - **Declared behaviors**: you only declare them, and `ui/` does the rest.
   - `axis_handles`: handles you can drag along X, Y or Z.
   - `free_handles`: handles with a symmetry that Ctrl frees. While it is held, `drag_free` is called

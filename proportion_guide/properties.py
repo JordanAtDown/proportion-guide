@@ -20,7 +20,7 @@ from bpy.props import (
 )
 
 from . import kinds, placement, viewports
-from .kinds import lines, pivots, rounds, spheres, triangles
+from .kinds import cubes, lines, pivots, rounds, spheres, triangles
 
 AXES = (
     ("HEIGHT", "Horizontal", "Horizontal lines: of the height, or of the depth seen from above"),
@@ -128,6 +128,15 @@ def _set_view_mode(guide, value):
     guide.free_view = value == 0
 
 
+def _get_median_color(guide):
+    return tuple(guide.chosen_median_color if guide.own_median_color else guide.color)
+
+
+def _set_median_color(guide, value):
+    guide.chosen_median_color = value
+    guide.own_median_color = True
+
+
 def _view_3d():
     space = bpy.context.space_data
     return space if space is not None and space.type == "VIEW_3D" else None
@@ -177,6 +186,37 @@ def _spread(name):
 def _label():
     return StringProperty(
         name="Line Name", description="Written at the end of the line", update=redraw_views
+    )
+
+
+def _vertical_median(name, faces):
+    return EnumProperty(
+        name=name,
+        description=f"The vertical medians cutting the {faces} of a cube in slices of equal width",
+        items=cubes.VERTICAL_MEDIANS,
+        default="NONE",
+        update=redraw_views,
+    )
+
+
+def _vertical_parts():
+    return IntProperty(
+        name="Parts",
+        description="Number of equal parts between the vertical medians",
+        default=4,
+        min=lines.MIN_PARTS,
+        max=lines.MAX_PARTS,
+        update=redraw_views,
+    )
+
+
+def _median_switch(cut, description):
+    return BoolProperty(
+        name=cut.title,
+        description=description,
+        get=lambda guide: cubes.is_on(guide, cut),
+        set=lambda guide, on: cubes.switch(guide, cut, on),
+        update=redraw_views,
     )
 
 
@@ -377,6 +417,32 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
         default="NONE",
         update=redraw_views,
     )
+    # The families of medians of a cube: whether each was switched off, and its button. Nothing is
+    # off by default: cubes of older files show the horizontal medians they had.
+    off_horizontal: BoolProperty(options={"HIDDEN"})
+    off_front: BoolProperty(options={"HIDDEN"})
+    off_side: BoolProperty(options={"HIDDEN"})
+    medians_horizontal: _median_switch(cubes.HORIZONTAL, "Horizontal medians, all around the cube")
+    medians_front: _median_switch(cubes.FRONT, "Vertical medians of the front and back")
+    medians_side: _median_switch(cubes.SIDE, "Vertical medians of the sides")
+    # That of the guide until one is chosen, as for the cubes of older files.
+    median_color: FloatVectorProperty(
+        name="Median Color",
+        description="The color of the medians of a cube, that of the guide until chosen",
+        subtype="COLOR_GAMMA",
+        size=3,
+        min=0.0,
+        max=1.0,
+        get=_get_median_color,
+        set=_set_median_color,
+        update=redraw_views,
+    )
+    chosen_median_color: FloatVectorProperty(size=3, options={"HIDDEN"})
+    own_median_color: BoolProperty(options={"HIDDEN"})
+    median_front: _vertical_median("Front / Back Median", "front and back")
+    median_side: _vertical_median("Side Median", "sides")
+    parts_front: _vertical_parts()
+    parts_side: _vertical_parts()
     radius_up: FloatProperty(
         name="Vertical Radius",
         description="Half of the length of the vertical line of a cross",
@@ -421,6 +487,17 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
     label_fourth: _label()
     label_fifth: _label()
     label_end: _label()
+    # The names of the vertical medians of a cube.
+    label_front_first: _label()
+    label_front_second: _label()
+    label_front_third: _label()
+    label_front_fourth: _label()
+    label_front_fifth: _label()
+    label_side_first: _label()
+    label_side_second: _label()
+    label_side_third: _label()
+    label_side_fourth: _label()
+    label_side_fifth: _label()
     line_width: FloatProperty(
         name="Line Width", default=2.0, min=1.0, max=10.0, subtype="PIXEL", update=redraw_views
     )

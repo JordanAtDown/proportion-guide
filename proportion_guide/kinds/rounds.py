@@ -12,7 +12,7 @@ from abc import abstractmethod
 
 from ..core import geometry
 from ..core.geometry import MARGIN, NORMAL_INDEX
-from .base import Curve, Drawing, FlatKind, Segment, Text, register
+from .base import Curve, Drawing, FlatKind, MedianSetting, Segment, Text, register
 from .lines import INNER_LABEL_FIELDS
 
 MIN_RINGS, MAX_RINGS = 1, 6
@@ -310,6 +310,16 @@ class SidesMixin:
         return side_cuts(center, half, guide.side_cut) if self.has_side_cut(guide) else []
 
 
+def median_count(median, parts):
+    """How many slices a choice of `MEDIANS` cuts into, `parts` being the count of a custom one."""
+    return parts if median == "CUSTOM" else MEDIAN_PARTS[median]
+
+
+def median_titles(count):
+    """What each of the medians cutting into `count` slices is called."""
+    return ("Median",) if count == 2 else tuple(f"{i}/{count}" for i in range(1, count))
+
+
 class MedianMixin:
     """The medians of a volume: horizontal cuts into slices of equal height, each with its name."""
 
@@ -317,19 +327,20 @@ class MedianMixin:
 
     def slice_count(self, guide):
         """How many slices of equal height a guide is cut into, none without medians."""
-        return guide.parts if guide.median == "CUSTOM" else MEDIAN_PARTS[guide.median]
+        return median_count(guide.median, guide.parts)
 
     def has_parts_field(self, guide):
         return guide.median == "CUSTOM"
+
+    def median_settings(self, guide):
+        return (MedianSetting("Median", "median", "parts" if self.has_parts_field(guide) else ""),)
 
     def label_fields(self, guide):
         # The medians from the bottom up, then the name: listed from the top, as seen on screen.
         return (*INNER_LABEL_FIELDS[: max(self.slice_count(guide) - 1, 0)], "label_start")
 
     def label_titles(self, guide):
-        count = self.slice_count(guide)
-        medians = ("Median",) if count == 2 else tuple(f"{i}/{count}" for i in range(1, count))
-        return (*medians, "Name")
+        return (*median_titles(self.slice_count(guide)), "Name")
 
 
 @register

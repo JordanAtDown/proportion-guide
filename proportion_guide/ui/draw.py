@@ -110,16 +110,6 @@ def _paint_line(segment, width, grow, color):
         paint.strokes([screen.extend(*segment, grow, grow)], width + 2 * grow, color)
 
 
-def _colored_parts(drawing, guide, kind):
-    """A drawing in the parts that have a color of their own, by tag, then what is left in the color
-    of the guide: (drawing, color)."""
-    parts = []
-    for tag, field in kind.accent_colors.items():
-        accent, drawing = drawing.stressed(frozenset({tag}))
-        parts.append((accent, tuple(getattr(guide, field))))
-    return [*parts, (drawing, tuple(guide.color))]
-
-
 def _draw_guide_lines(strokes, guide, color, width, scale, fade=1.0):
     segments, pieces = strokes
     grow = max(1, round(SHADOW_PIXELS * scale))
@@ -164,7 +154,7 @@ def _draw_drawing(context, guide, drawing, strokes_of, scale, strength=1.0):
         if guide.as_pointer() == context.scene.proportion_guide.active_guide.as_pointer():
             stressed = kind.lines_of(handle)
     fade = strength * (DRAG_FADE if dragging else 1.0)
-    for part, color in _colored_parts(drawing, guide, kind):
+    for part, color in kind.colored_parts(guide, drawing):
         if stressed is None:
             _draw_guide_lines(strokes_of(part, width), guide, color, width, scale, strength)
             continue

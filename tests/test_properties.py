@@ -9,8 +9,9 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import proportion_guide  # noqa: E402
-from proportion_guide import operators  # noqa: E402
+from proportion_guide import kinds, operators  # noqa: E402
 from proportion_guide.core import geometry  # noqa: E402
+from proportion_guide.core.view import Sight  # noqa: E402
 
 ops = bpy.ops.proportion_guide
 
@@ -347,6 +348,35 @@ class GuideTest(unittest.TestCase):
         self.assertEqual({"CANCELLED"}, ops.guide_kind(kind="SPHERE"))
         guide.half_size = [0.0, 0.0, 0.0]
         self.assertTrue(all(size > 0 for size in guide.half_size))
+
+    def test_the_medians_of_a_cube_are_switched_on_by_their_buttons(self):
+        ops.guide_add(kind="CUBE")
+        guide = self.settings.active_guide
+        switches = ("medians_horizontal", "medians_front", "medians_side")
+        self.assertEqual([getattr(guide, name) for name in switches], [False] * 3)
+        # A cube of an older file saved its horizontal medians only: they are on.
+        guide.median = "THIRDS"
+        self.assertEqual([getattr(guide, name) for name in switches], [True, False, False])
+        guide.medians_side = True
+        self.assertEqual((guide.median_side, guide.median_front), ("HALF", "NONE"))
+        guide.medians_horizontal = False
+        drawing = kinds.of(guide).drawing(guide, Sight(None, (0, -1, 0), None))
+        self.assertEqual([curve.tag for curve in drawing.curves], ["cut_y"])
+        guide.medians_horizontal = True
+        self.assertEqual(guide.median, "THIRDS")
+
+    def test_the_medians_keep_the_color_of_the_guide_until_one_is_chosen(self):
+        ops.guide_add(kind="CUBE")
+        guide = self.settings.active_guide
+        guide.color = (0.25, 0.5, 0.75)
+        self.assert_vector(guide.median_color, (0.25, 0.5, 0.75))
+        guide.median_color = (1.0, 0.5, 0.0)
+        guide.color = (0.0, 0.0, 0.0)
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "cube.blend")
+            bpy.ops.wm.save_as_mainfile(filepath=path)
+            bpy.ops.wm.open_mainfile(filepath=path)
+            self.assert_vector(self.settings.active_guide.median_color, (1.0, 0.5, 0.0))
 
     def test_a_line_is_a_flat_guide_with_up_to_four_lines(self):
         self.add_cube()
