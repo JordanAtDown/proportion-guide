@@ -7,7 +7,7 @@
 
 A Blender extension that draws sculpt guides over the 3D view, for sculpting an object.
 
-A guide is a line at any angle, alone or crossed by others, a division into equal parts between two bounds, a circle, a sphere (which stretches into an ellipsoid), or a cube.
+A guide is a line at any angle, alone or crossed by others, a division into equal parts between two bounds, a circle, a triangle with adjustable angles, a sphere (which stretches into an ellipsoid), or a cube.
 Guides stack like layers, each with its own color, and are adjusted with the mouse right on the model. They show in
 the views facing the object, and can persist while you turn around it, without adding anything to the
 scene.

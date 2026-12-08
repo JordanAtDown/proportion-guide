@@ -5,6 +5,23 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+### Added
+
+- A *Triangle* guide, in the *2D* row. It is added isosceles and closed; untick *Closed* to leave it
+  open at its base. A grip at the end of each side changes the angle and length of both sides, or of
+  that side alone while you hold Ctrl until you release the mouse. A grip at the tip raises or lowers
+  it, or moves it anywhere with Ctrl. The angle at the tip goes by steps of 5°; hold Shift for fine
+  adjustments. Another grip on the base resizes the triangle, and a button beside the recentering one
+  makes it isosceles again, with the angles it was added with. Its angles are written while it is
+  unlocked.
+
+### Changed
+
+- To turn a *Line* or a *Triangle* guide, press R while dragging any of its grips: it turns by steps
+  of 5°, finely with Shift, and R again goes back to the grip.
+- The grip at the end of the first line of a *Line* guide now only stretches the guide, and snaps to
+  the other guides.
+
 ## [1.7.0] - 2026-12-08
 
 ### Changed

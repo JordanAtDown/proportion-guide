@@ -15,7 +15,7 @@ flowchart TD
     end
     subgraph pure [without bpy, testable]
         kinds["kinds/<br/>the kinds of guides"]
-        core["core/<br/>geometry, views, screen, icons"]
+        core["core/<br/>geometry, views, screen, icons, shortcuts"]
     end
     ui --> data
     ui --> kinds

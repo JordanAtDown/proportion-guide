@@ -189,9 +189,9 @@ class CrossTest(unittest.TestCase):
     def test_each_arm_has_its_own_grip_and_length(self):
         target = guide(kind="CROSS")
         handles = self.kind.handles(target, self.sight)
-        self.assert_points((handles["TILT"], handles["TOP"]), ((3.0, 2.0, 3.0), (1.0, 2.0, 4.5)))
+        self.assert_points((handles["LENGTH"], handles["TOP"]), ((3.0, 2.0, 3.0), (1.0, 2.0, 4.5)))
         saved = self.kind.snapshot(target)
-        self.kind.drag(target, self.sight, "TILT", saved, (1.0, 7.0, 0.0))
+        self.kind.drag(target, self.sight, "LENGTH", saved, (1.0, 7.0, 0.0))
         self.assertEqual((target.radius, target.radius_up, target.angle), (3.0, 2.25, 0.0))
         self.kind.drag(target, self.sight, "TOP", saved, (1.0, 7.0, 4.0))
         self.assertEqual(target.radius, 2.0)
@@ -204,8 +204,8 @@ class CrossTest(unittest.TestCase):
     def test_an_arm_seen_from_the_back_grows_towards_the_right_of_the_screen(self):
         target = guide(kind="CROSS")
         back = Sight("BACK", (0, 1, 0), None)
-        self.assert_points((self.kind.handles(target, back)["TILT"],), ((-1.0, 2.0, 3.0),))
-        self.kind.drag(target, back, "TILT", self.kind.snapshot(target), (-1.0, 0.0, 0.0))
+        self.assert_points((self.kind.handles(target, back)["LENGTH"],), ((-1.0, 2.0, 3.0),))
+        self.kind.drag(target, back, "LENGTH", self.kind.snapshot(target), (-1.0, 0.0, 0.0))
         self.assertEqual((target.radius, target.angle), (3.0, 0.0))
 
     def test_it_is_framed_with_equal_arms(self):

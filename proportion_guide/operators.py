@@ -306,6 +306,24 @@ class PROPORTIONGUIDE_OT_guide_fade_back(_ActiveGuideOperator, bpy.types.Operato
         return {"FINISHED"}
 
 
+class PROPORTIONGUIDE_OT_guide_isosceles(_ActiveGuideOperator, bpy.types.Operator):
+    """Put the angles of the guide back as when it was added: isosceles"""
+
+    bl_idname = "proportion_guide.guide_isosceles"
+    bl_label = "Make Isosceles"
+
+    @classmethod
+    def poll(cls, context):
+        guide = context.scene.proportion_guide.active_guide
+        return guide is not None and kinds.of(guide).uses_isosceles
+
+    def execute(self, context):
+        guide = context.scene.proportion_guide.active_guide
+        kinds.of(guide).make_isosceles(guide)
+        redraw_views()
+        return {"FINISHED"}
+
+
 class PROPORTIONGUIDE_OT_set_all_visible(_ActiveGuideOperator, bpy.types.Operator):
     """Show or hide every guide in this 3D view"""
 
@@ -334,6 +352,7 @@ CLASSES = (
     PROPORTIONGUIDE_OT_guide_bar,
     PROPORTIONGUIDE_OT_guide_center,
     PROPORTIONGUIDE_OT_guide_fade_back,
+    PROPORTIONGUIDE_OT_guide_isosceles,
     PROPORTIONGUIDE_OT_set_all_visible,
 )
 

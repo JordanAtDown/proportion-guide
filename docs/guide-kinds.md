@@ -19,6 +19,7 @@ classDiagram
     LineKind <|-- Thirds
     LineKind <|-- Custom
     FlatKind <|-- Circle
+    FlatKind <|-- Triangle
     FlatKind <|-- PivotKind : lines through a center
     PivotKind <|-- Tilt
     PivotKind <|-- Cross
@@ -28,13 +29,14 @@ classDiagram
 
 Kinds also share code through mixins:
 
-| Mixin             | What it gives                         | Used by                   |
-| ----------------- | ------------------------------------- | ------------------------- |
-| `CenteredMixin`   | a center and a size: place and follow | all except lines          |
-| `PlaneMixin`      | lies in the plane of the view         | `Circle`, `PivotKind`     |
-| `ThreeSizesMixin` | width, depth, height and their grips  | `Sphere`, `Cube`          |
-| `MedianMixin`     | horizontal cuts                       | `Sphere`, `Cube`          |
-| `SidesMixin`      | sides cut off (Loomis method)         | `Sphere`                  |
+| Mixin             | What it gives                         | Used by                           |
+| ----------------- | ------------------------------------- | --------------------------------- |
+| `CenteredMixin`   | a center and a size: place and follow | all except lines                  |
+| `PlaneMixin`      | lies in the plane of the view         | `Circle`, `Triangle`, `PivotKind` |
+| `TurnMixin`       | turns with R                          | `Triangle`, `PivotKind`           |
+| `ThreeSizesMixin` | width, depth, height and their grips  | `Sphere`, `Cube`                  |
+| `MedianMixin`     | horizontal cuts                       | `Sphere`, `Cube`                  |
+| `SidesMixin`      | sides cut off (Loomis method)         | `Sphere`                          |
 
 ## The contract
 
@@ -59,7 +61,13 @@ Kinds also share code through mixins:
   `lines_field` names the setting that counts the lines through a center.
 - **Declared behaviors**: you only declare them, and `ui/` does the rest.
   - `axis_handles`: handles you can drag along X, Y or Z.
-  - `snapped_handles`: handles that move in steps (hold Shift to move freely).
+  - `free_handles`: handles with a symmetry that Ctrl frees. While it is held, `drag_free` is called
+    instead of `drag`.
+  - `key_turn_step`: the guide turns with R while a handle is dragged. Use `TurnMixin`.
+  - `snapped_handles`: handles that move in steps (hold Shift to move freely). `step_of` can give no
+    step to a freed handle.
+
+  The keys are in [shortcuts.md](shortcuts.md).
   - `handle_lines`: lines highlighted when the mouse is over a handle.
   - `accent_colors`: lines with their own color.
   - `back_sign`: the volume drawn on the button that fades the far side (`"ball"` or `"box"`).

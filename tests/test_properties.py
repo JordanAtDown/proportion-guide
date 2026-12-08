@@ -365,6 +365,30 @@ class GuideTest(unittest.TestCase):
         guide.angle = 10.0
         self.assertAlmostEqual(guide.angle, 3.14159, places=5)  # at most half a turn
 
+    def test_a_triangle_is_added_closed_and_isosceles(self):
+        self.add_cube()
+        ops.guide_add(kind="TRIANGLE")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.name, guide.kind, guide.closed), ("Triangle", "TRIANGLE", True))
+        self.assertAlmostEqual(guide.spread_left, guide.spread_right)
+        self.assertAlmostEqual(guide.radius, guide.radius_up)
+        self.assert_vector(guide.center, (1.0, 0.0, 2.0))
+        self.assertTrue(guide.free_view and guide.show_front)
+        self.assertFalse(ops.guide_direction.poll() or ops.guide_bar.poll())
+
+    def test_a_triangle_can_be_made_isosceles_again(self):
+        ops.guide_add(kind="TRIANGLE")
+        guide = self.settings.active_guide
+        first = guide.spread_left
+        guide.spread_left = 1.0
+        guide.radius = 3.0
+        self.assertEqual({"FINISHED"}, ops.guide_isosceles())
+        self.assertAlmostEqual(guide.spread_left, first)
+        self.assertAlmostEqual(guide.spread_right, first)
+        self.assertAlmostEqual(guide.radius, guide.radius_up)
+        ops.guide_add(kind="CIRCLE")
+        self.assertFalse(ops.guide_isosceles.poll())
+
     def test_a_cross_is_a_flat_guide_with_two_arms(self):
         self.add_cube()
         ops.guide_add(kind="CROSS")
@@ -377,7 +401,7 @@ class GuideTest(unittest.TestCase):
 
     def test_every_guide_can_be_centered_on_its_model(self):
         self.add_cube()
-        for kind in ("LINE", "THIRDS", "CIRCLE", "CROSS", "TILT", "SPHERE", "CUBE"):
+        for kind in ("LINE", "THIRDS", "CIRCLE", "CROSS", "TILT", "TRIANGLE", "SPHERE", "CUBE"):
             ops.guide_add(kind=kind)
         for guide in self.settings.guides:
             if guide.kind in ("LINE", "THIRDS"):

@@ -95,7 +95,7 @@ class TiltTest(unittest.TestCase):
         # Turned past the upright, the grip is on the left: the angle goes there with it.
         target = guide(locked=False, angle=math.radians(180))
         (text,) = self.kind.drawing(target, FRONT).texts
-        self.assertTrue(close(text.anchor, self.kind.handles(target, FRONT)["TILT"]))
+        self.assertTrue(close(text.anchor, self.kind.handles(target, FRONT)["LENGTH"]))
 
     def test_locked_only_its_name_is_written_past_its_right_or_top_end(self):
         self.assertEqual(self.kind.drawing(guide(angle=1.0), FRONT).texts, ())
@@ -111,42 +111,49 @@ class TiltTest(unittest.TestCase):
     def test_its_grip_is_at_the_end_and_turns_to_stay_upright(self):
         handles = self.kind.handles(guide(angle=math.radians(90)), FRONT)
         self.assertTrue(close(handles["CENTER"], (1.0, 2.0, 3.0)))
-        self.assertTrue(close(handles["TILT"], (1.0, 2.0, 5.0)))
-        self.assertEqual(self.kind.vertical_grips(guide(angle=math.radians(80)), FRONT), {"TILT"})
+        self.assertTrue(close(handles["LENGTH"], (1.0, 2.0, 5.0)))
+        upright = guide(angle=math.radians(80))
+        self.assertEqual(self.kind.vertical_grips(upright, FRONT), {"LENGTH"})
         self.assertEqual(self.kind.vertical_grips(guide(angle=math.radians(10)), FRONT), set())
-        self.assertEqual(self.kind.vertical_grips(guide(angle=math.radians(-100)), FRONT), {"TILT"})
+        upright = guide(angle=math.radians(-100))
+        self.assertEqual(self.kind.vertical_grips(upright, FRONT), {"LENGTH"})
 
-    def test_dragging_the_grip_turns_and_lengthens_the_line(self):
+    def turned(self, target, start, now, near=0.1, fine=False):
+        """The guide once R turns it, the mouse going from `start` to `now`, on screen from it."""
+        points = [(1.0 + right, 2.0, 3.0 + up) for right, up in (start, now)]
+        saved = self.kind.snapshot(target)
+        self.kind.turn(target, FRONT, saved, *points, near, fine)
+        return target
+
+    def test_dragging_its_grip_only_lengthens_the_line(self):
         target = guide()
         saved = self.kind.snapshot(target)
-        # From (3, 3) to (3, 5): 2 across and 2 up from the center.
-        self.kind.drag(target, FRONT, "TILT", saved, (0.0, 7.0, 2.0))
-        self.assertAlmostEqual(target.angle, math.radians(45))
-        self.assertAlmostEqual(target.radius, 2.0 * math.sqrt(2.0))
+        # What goes across the line does not count.
+        self.kind.drag(target, FRONT, "LENGTH", saved, (1.0, 7.0, 2.0))
+        self.assertEqual((target.angle, target.radius), (0.0, 3.0))
         # Measured from where it started, not from the last move.
-        self.kind.drag(target, FRONT, "TILT", saved, (-2.0, 0.0, 0.0))
-        self.assertEqual(target.angle, 0.0)  # onto the center: the angle it had
-        self.assertEqual(target.radius, rounds.MIN_RADIUS)
+        self.kind.drag(target, FRONT, "LENGTH", saved, (-9.0, 0.0, 0.0))
+        self.assertEqual((target.angle, target.radius), (0.0, rounds.MIN_RADIUS))
+        self.assertEqual(self.kind.snapped_handles, {})
 
-    def test_the_angle_goes_by_steps_of_5_degrees_unless_it_is_dragged_fine(self):
-        self.assertEqual(self.kind.snapped_handles, {"TILT": "5°"})
-        target = guide(angle=math.radians(27.4))
-        self.kind.snap(target, "TILT")
-        self.assertAlmostEqual(target.angle, math.radians(25))
-        target.angle = math.radians(-12.6)
-        self.kind.snap(target, "TILT")
-        self.assertAlmostEqual(target.angle, math.radians(-15))
-        # The center and the length are not stepped: only the angle is, and only when asked.
-        target = guide(angle=math.radians(27.4), radius=1.37)
-        self.kind.snap(target, "TILT")
-        self.assertEqual(target.radius, 1.37)
+    def test_r_turns_it_as_far_as_the_mouse_goes_round_its_center(self):
+        target = self.turned(guide(), (2.0, 0.0), (0.0, 5.0))
+        self.assertAlmostEqual(target.angle, math.pi / 2)
+        self.assertEqual((target.radius, target.center), (2.0, [1.0, 2.0, 3.0]))
+        target = self.turned(guide(angle=math.radians(20)), (0.0, 1.0), (-1.0, 0.0))
+        self.assertAlmostEqual(target.angle, math.radians(110))
 
-    def test_the_grip_can_go_all_the_way_round(self):
-        target = guide()
-        saved = self.kind.snapshot(target)
-        self.kind.drag(target, FRONT, "TILT", saved, (-4.0, 0.0, 0.0))
-        self.assertAlmostEqual(abs(target.angle), math.pi)
-        self.assertAlmostEqual(target.radius, 2.0)
+    def test_r_turns_by_steps_of_5_degrees_unless_fine(self):
+        angle = math.radians(27.4)
+        to = (math.cos(angle), math.sin(angle))
+        self.assertAlmostEqual(self.turned(guide(), (1.0, 0.0), to).angle, math.radians(25))
+        self.assertAlmostEqual(self.turned(guide(), (1.0, 0.0), to, fine=True).angle, angle)
+
+    def test_r_from_its_center_points_the_main_line_at_the_mouse(self):
+        target = self.turned(guide(angle=1.0), (0.01, 0.0), (0.0, -3.0))
+        self.assertAlmostEqual(target.angle, -math.pi / 2)
+        # Onto the center there is no way to read: the guide keeps the angle it had.
+        self.assertEqual(self.turned(guide(angle=1.0), (2.0, 0.0), (0.0, 0.0)).angle, 1.0)
 
     def test_it_moves_in_its_plane_and_the_drag_can_be_cancelled(self):
         target = guide(angle=math.radians(20))
@@ -154,7 +161,7 @@ class TiltTest(unittest.TestCase):
         self.kind.drag(target, FRONT, "CENTER", saved, (1.0, 5.0, 2.0))
         self.assertEqual(target.center, [2.0, 2.0, 5.0])
         self.assertAlmostEqual(target.angle, math.radians(20))
-        self.kind.drag(target, FRONT, "TILT", saved, (3.0, 0.0, 3.0))
+        self.kind.drag(target, FRONT, "LENGTH", saved, (3.0, 0.0, 3.0))
         self.kind.restore(target, saved)
         self.assertEqual(self.kind.snapshot(target), saved)
         self.assertAlmostEqual(target.angle, math.radians(20))
@@ -198,19 +205,29 @@ class LineCountTest(unittest.TestCase):
             self.assertAlmostEqual(math.dist(line.start, line.end), 2.0)
             self.assertEqual(line.tag, "crossing")
 
-    def test_the_grip_of_the_line_turns_and_stretches_all_of_it_whatever_the_count(self):
+    def test_the_grip_of_the_line_stretches_all_of_it_whatever_the_count(self):
         for count in range(1, 5):
             with self.subTest(count=count):
                 target = self.crossed(count)
                 saved = self.kind.snapshot(target)
-                self.kind.drag(target, FRONT, "TILT", saved, (-2.0, 0.0, 3.0))
-                self.assertAlmostEqual(target.angle, math.pi / 2)
-                self.assertAlmostEqual(target.radius, 3.0)
+                self.kind.drag(target, FRONT, "LENGTH", saved, (1.0, 0.0, 3.0))
+                self.assertEqual((target.angle, target.radius), (0.0, 3.0))
                 # Crossing lines stretch with the main one, staying half as long; without any,
                 # the length they will have is that of the main one.
                 self.assertAlmostEqual(target.radius_up, 1.5 if count > 1 else 3.0)
                 self.kind.restore(target, saved)
                 self.assertEqual(self.kind.snapshot(target), saved)
+
+    def test_the_end_of_the_main_line_catches_on_a_target(self):
+        target = self.crossed(2, angle=math.radians(30))
+        saved = self.kind.snapshot(target)
+        side = self.kind.handles(target, FRONT)["LENGTH"][0] + 0.5
+        moved = self.kind.attract(
+            target, FRONT, "LENGTH", saved, (0.55, 0.0, 0.3), [(side, 2.0, 9.0)], 0.1
+        )
+        self.kind.drag(target, FRONT, "LENGTH", saved, moved)
+        self.assertAlmostEqual(self.kind.handles(target, FRONT)["LENGTH"][0], side)
+        self.assertEqual(target.angle, math.radians(30))
 
     def test_the_grip_of_the_crossing_lines_only_stretches_them(self):
         self.assertNotIn("TOP", self.kind.handles(self.crossed(1), FRONT))
@@ -243,7 +260,7 @@ class LineCountTest(unittest.TestCase):
                 target = self.crossed(count, locked=False, angle=math.radians(10))
                 (text,) = self.kind.drawing(target, FRONT).texts
                 self.assertEqual(text.text, "10°")
-                self.assertTrue(close(text.anchor, self.kind.handles(target, FRONT)["TILT"]))
+                self.assertTrue(close(text.anchor, self.kind.handles(target, FRONT)["LENGTH"]))
 
     def test_unlocked_a_name_stays_above_unless_the_grip_is_up_there(self):
         target = self.crossed(2, locked=False, label_start="Eyes")

@@ -20,7 +20,7 @@ from bpy.props import (
 )
 
 from . import kinds, placement, viewports
-from .kinds import lines, pivots, rounds, spheres
+from .kinds import lines, pivots, rounds, spheres, triangles
 
 AXES = (
     ("HEIGHT", "Horizontal", "Horizontal lines: of the height, or of the depth seen from above"),
@@ -161,6 +161,19 @@ def _corner():
     return FloatVectorProperty(size=3, options={"HIDDEN"}, update=redraw_views)
 
 
+def _spread(name):
+    return FloatProperty(
+        name=name,
+        description="Angle between a side of a triangle and its axis",
+        subtype="ANGLE",
+        default=triangles.SPREAD,
+        # Negative for a side moved on its own past the axis.
+        min=-triangles.MAX_SPREAD,
+        max=triangles.MAX_SPREAD,
+        update=redraw_views,
+    )
+
+
 def _label():
     return StringProperty(
         name="Line Name", description="Written at the end of the line", update=redraw_views
@@ -298,11 +311,20 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
     )
     angle: FloatProperty(
         name="Angle",
-        description="How far the lines are turned from the horizontal, counter-clockwise",
+        description="How far the guide is turned, counter-clockwise",
         subtype="ANGLE",
         default=0.0,
         min=-math.pi,
         max=math.pi,
+        update=redraw_views,
+    )
+    # The sides of a triangle, whose lengths are `radius` and `radius_up`.
+    spread_left: _spread("Left Side Angle")
+    spread_right: _spread("Right Side Angle")
+    closed: BoolProperty(
+        name="Closed",
+        description="Close the triangle with its base, or leave it open",
+        default=True,
         update=redraw_views,
     )
     line_count: _line_count(1)

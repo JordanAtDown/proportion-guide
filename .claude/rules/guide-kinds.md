@@ -9,6 +9,7 @@ paths:
   - "tests/test_rounds.py"
   - "tests/test_cubes.py"
   - "tests/test_tilts.py"
+  - "tests/test_triangles.py"
   - "tests/test_spheres.py"
 ---
 

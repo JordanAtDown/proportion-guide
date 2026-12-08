@@ -7,6 +7,7 @@ one that matches your task before you change the code.
 | ---------------------------------- | -------------------------------------------------------------- |
 | [architecture.md](architecture.md) | Understand the folders, who uses what, and the life of a guide |
 | [guide-kinds.md](guide-kinds.md)   | Understand the kinds of guides (shapes) and add a new one      |
+| [shortcuts.md](shortcuts.md)       | Know the keys, and handle a new guide like the others          |
 
 Other documents: [CONTRIBUTING.md](../CONTRIBUTING.md) (tools, release),
 [CLAUDE.md](../CLAUDE.md) (working rules for agents), [CHANGELOG.md](../CHANGELOG.md).

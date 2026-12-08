@@ -29,6 +29,7 @@ class RegistryTest(unittest.TestCase):
                 "CROSS",
                 "CUBE",
                 "TILT",
+                "TRIANGLE",
             ],
         )
 
@@ -52,7 +53,7 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(
             rows,
             {
-                Dimension.FLAT: ["TILT", "HALF", "THIRDS", "PARTS", "CIRCLE"],
+                Dimension.FLAT: ["TILT", "HALF", "THIRDS", "PARTS", "CIRCLE", "TRIANGLE"],
                 Dimension.VOLUME: ["SPHERE", "CUBE"],
             },
         )
@@ -68,7 +69,7 @@ class RegistryTest(unittest.TestCase):
                 family = [other for other in kinds.all_kinds() if other.family == kind.family]
                 offered = [other for other in family if other is kind or not other.retired]
                 self.assertEqual(kind.siblings(), offered)
-        for alone in ("CIRCLE", "CROSS", "TILT", "SPHERE", "CUBE"):
+        for alone in ("CIRCLE", "CROSS", "TILT", "TRIANGLE", "SPHERE", "CUBE"):
             self.assertEqual(kinds.get(alone).siblings(), [kinds.get(alone)])
 
     def test_the_kinds_of_older_files_are_no_longer_offered(self):
@@ -97,6 +98,8 @@ class RegistryTest(unittest.TestCase):
                     "parts",
                     "rings",
                     "inner",
+                    "closed",
+                    "isosceles",
                     "median",
                     "sides",
                     "back",
@@ -113,6 +116,7 @@ class RegistryTest(unittest.TestCase):
             "CIRCLE": ("views", "rings", "inner"),
             "CROSS": ("views",),
             "TILT": ("views",),
+            "TRIANGLE": ("views", "closed", "isosceles"),
             "SPHERE": ("median", "sides", "back"),
             "CUBE": ("median", "back"),
         }
@@ -122,21 +126,27 @@ class RegistryTest(unittest.TestCase):
         signs = {kind.id: kind.back_sign for kind in kinds.all_kinds() if kind.uses_back}
         self.assertEqual(signs, {"SPHERE": "ball", "CUBE": "box"})
 
-    def test_the_centers_of_volumes_and_crosses_can_be_moved_along_an_axis(self):
+    def test_the_centers_of_volumes_crosses_and_triangles_can_be_moved_along_an_axis(self):
         # A volume has no plane of its own; the other 2D guides are moved in theirs.
         for kind in kinds.all_kinds():
             with self.subTest(kind=kind.id):
-                held = kind.dimension is Dimension.VOLUME or kind.id in ("CROSS", "TILT")
+                flat = ("CROSS", "TILT", "TRIANGLE")
+                held = kind.dimension is Dimension.VOLUME or kind.id in flat
                 wanted = {"CENTER"} if held else set()
                 self.assertEqual(set(kind.axis_handles), wanted)
                 self.assertLessEqual(set(kind.axis_handles), set(kind.handle_help))
 
-    def test_only_the_grip_that_turns_a_line_goes_by_steps(self):
+    def test_only_the_grips_that_set_an_angle_go_by_steps(self):
         for kind in kinds.all_kinds():
             with self.subTest(kind=kind.id):
-                wanted = {"TILT": "5°"} if kind.id in ("TILT", "CROSS") else {}
+                ends = ("LEFT_END", "RIGHT_END", "TIP")
+                wanted = dict.fromkeys(ends, "5°") if kind.id == "TRIANGLE" else {}
                 self.assertEqual(kind.snapped_handles, wanted)
                 self.assertLessEqual(set(kind.snapped_handles), set(kind.handle_help))
+
+    def test_only_the_corners_of_a_triangle_can_be_freed(self):
+        freed = {kind.id: set(kind.free_handles) for kind in kinds.all_kinds() if kind.free_handles}
+        self.assertEqual(freed, {"TRIANGLE": {"LEFT_END", "RIGHT_END", "TIP"}})
 
     def test_default_names(self):
         self.assertEqual(kinds.get("THIRDS").default_name("Horizontal"), "Horizontal Thirds")
@@ -161,8 +171,11 @@ class RegistryTest(unittest.TestCase):
                 "DEPTH",
                 "HEIGHT",
                 "SIZE",
-                "TILT",
+                "LENGTH",
                 "TOP",
+                "LEFT_END",
+                "RIGHT_END",
+                "TIP",
             ),
         )
         for key in keys:

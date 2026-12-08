@@ -14,7 +14,7 @@ from bpy_extras.view3d_utils import (
 from mathutils import Matrix, Vector
 
 from .. import kinds, viewports
-from ..core import geometry, screen
+from ..core import geometry, screen, shortcuts
 from ..properties import redraw_views
 from . import paint
 
@@ -28,11 +28,15 @@ GRIPS = {
     "recenter": (18.0, 18.0, 6.0),
     "back": (18.0, 18.0, 6.0),
     "size": (22.0, 22.0, 11.0),
-    "turn": (28.0, 28.0, 14.0),
+    "angle_left": (26.0, 26.0, 13.0),
+    "angle_right": (26.0, 26.0, 13.0),
+    "angle_tip": (26.0, 26.0, 13.0),
+    "isosceles": (18.0, 18.0, 6.0),
 }
 FLIP_OFFSET = 28.0  # from the grip in the middle of the bar, along the bar
 RECENTER_OFFSET = 30.0  # from the grip it sits beside
 BACK_OFFSET = 26.0  # from the grip recentering the guide, to its right
+ISOSCELES_OFFSET = 26.0  # the same, for the guides with two sides to even out
 HANDLE_FACE = (0.10, 0.10, 0.11, 1.0)
 # Switching sides is a secondary action: until hovered, its grip is dimmer and thinner than those
 # adjusting the guide.
@@ -60,19 +64,18 @@ GRIP_OF = {
     "CENTER": "bar",
     "RADIUS": "end",
     "TOP": "end",
-    "TILT": "turn",
+    "LENGTH": "end",
     "WIDTH": "end",
     "DEPTH": "end",
     "HEIGHT": "end",
     "SIZE": "size",
+    "LEFT_END": "angle_left",
+    "RIGHT_END": "angle_right",
+    "TIP": "angle_tip",
     "RECENTER": "recenter",  # clicked rather than dragged
     "BACK": "back",  # clicked rather than dragged
+    "ISOSCELES": "isosceles",  # clicked rather than dragged
 }
-
-# The keys that make a drag fine, free of the steps of a handle that has them.
-SHIFT_KEYS = {"LEFT_SHIFT", "RIGHT_SHIFT"}
-# The keys that hold a move to an axis of the world, while dragging.
-AXIS_KEYS = {"X": 0, "Y": 1, "Z": 2}
 
 # The handle under the mouse in each region, as reported by the gizmos while drawing.
 _hovered = {}
@@ -126,6 +129,9 @@ def _active_handles(context):
     if kind.uses_back and "RECENTER" in grips:
         x, y = grips["RECENTER"][0]
         grips["BACK"] = (x + BACK_OFFSET * scale, y), False
+    if kind.uses_isosceles and "RECENTER" in grips:
+        x, y = grips["RECENTER"][0]
+        grips["ISOSCELES"] = (x + ISOSCELES_OFFSET * scale, y), False
     bar = kind.bar_segment(guide, sight) if "BAR" in grips else None
     if bar:
         bar = [project(point) for point in bar]
@@ -170,7 +176,7 @@ def stressed_handle(context):
 def _paint_grip(grip, center, upright, hovered, color, scale):
     width, height, radius = _grip_size(grip, upright, hovered, scale)
     tint = (*color, 1.0)
-    quiet = grip in ("flip", "recenter", "back")
+    quiet = grip in ("flip", "recenter", "back", "isosceles")
     line = (*color, FLIP_ALPHA) if quiet else tint
     # Under the mouse, the colors swap.
     fill, edge, sign = (tint, WHITE, HANDLE_FACE) if hovered else (HANDLE_FACE, line, line)
@@ -238,22 +244,34 @@ def _sign(grip, center, upright, growth):
         return (axis[0] * way, axis[1] * way)
 
     segments = []
-    if grip == "turn":  # a double arrow to stretch, inside a circular one to turn
-        segments.append((at(-4.2), at(4.2)))
-        for way in (1, -1):
-            segments += screen.chevron(at(4.2 * way), toward(along, way), 2.2 * growth)
-        angles = (math.radians(angle) for angle in range(150, -151, -20))
-        ring = [at(7.8 * math.cos(a), 7.8 * math.sin(a)) for a in angles]
-        segments += list(zip(ring, ring[1:], strict=False))
-        before, tip = ring[-2], ring[-1]
-        length = math.dist(before, tip)
-        heading = tuple((b - a) / length for a, b in zip(before, tip, strict=True))
-        return segments + screen.chevron(tip, heading, 2.8 * growth)
+    if grip == "angle_tip":  # the angle at a tip, with the arc it opens along
+        tip = at(0.0, 6.5)
+        segments += [(tip, at(-5.0, -3.5)), (tip, at(5.0, -3.5))]
+        angles = (math.radians(angle) for angle in range(-125, -54, 10))
+        arc = [at(10.5 * math.cos(a), 6.5 + 10.5 * math.sin(a)) for a in angles]
+        return segments + list(zip(arc, arc[1:], strict=False))
+    if grip.startswith("angle"):  # the sign of an angle, opening as that corner of a triangle
+        way = 1 if grip == "angle_left" else -1
+
+        def corner(x, y):
+            return at(way * x, y)
+
+        vertex = corner(-5.5, -4.5)
+        segments += [(vertex, corner(6.0, -4.5)), (vertex, corner(2.0, 6.0))]
+        angles = (math.radians(angle) for angle in range(0, 55, 9))
+        arc = [corner(-5.5 + 7.0 * math.cos(a), -4.5 + 7.0 * math.sin(a)) for a in angles]
+        return segments + list(zip(arc, arc[1:], strict=False))
     if grip == "size":  # two arrows on the diagonal, the way a whole volume grows
         for way in (1, -1):
             tip = at(5.0 * way, 5.0 * way)
             segments.append((at(1.5 * way, 1.5 * way), tip))
             segments += screen.chevron(tip, toward((0.7071, 0.7071), way), 3.0 * growth)
+        return segments
+    if grip == "isosceles":  # a triangle, its two equal sides ticked as in geometry
+        tip, left, right = at(0.0, 5.0), at(-4.4, -3.8), at(4.4, -3.8)
+        segments += [(tip, left), (tip, right), (left, right)]
+        for way in (1, -1):
+            segments.append((at(0.6 * way, -0.2), at(3.8 * way, 1.4)))
         return segments
     if grip == "recenter":  # a sight: four ticks around a gap
         for way in (1, -1):
@@ -305,7 +323,11 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, properties):
-        return f"{kinds.describe_handle(properties.handle)}. Right click or Esc cancels"
+        text = kinds.describe_handle(properties.handle)
+        guide = context.scene.proportion_guide.active_guide
+        if guide is not None and kinds.of(guide).key_turn_step:
+            text += f". {shortcuts.TURN.label} while dragging: turn"
+        return f"{text}. Right click or {shortcuts.CANCEL.label} cancels"
 
     def invoke(self, context, event):
         guide = context.scene.proportion_guide.active_guide
@@ -324,6 +346,7 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         if self._grabbed is None:
             return {"CANCELLED"}
         self._axis = None  # the axis of the world the drag is held to, if any
+        self._turning = None  # where the guide is turned from, while it is
         # What the handle can catch on. Stepped handles keep to their steps instead.
         catches = self._kind.uses_anchors and self.handle not in self._kind.snapped_handles
         self._targets = _targets(context, guide, self._sight) if catches else []
@@ -337,23 +360,28 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         guide = context.scene.proportion_guide.active_guide
         if event.type == "MOUSEMOVE":
             self._move(context, event, guide)
-        elif event.type in AXIS_KEYS and event.value == "PRESS" and self._can_hold_to_axis():
+        elif event.type in shortcuts.AXES and event.value == "PRESS" and self._can_hold_to_axis():
             # As Blender does: the key of an axis holds the move to it, and the same key frees it.
-            self._axis = None if self._axis == AXIS_KEYS[event.type] else AXIS_KEYS[event.type]
+            axis = shortcuts.AXES[event.type]
+            self._axis = None if self._axis == axis else axis
             self._announce(context, event)
             self._move(context, event, guide)
-        elif event.type in SHIFT_KEYS and (
-            self._targets or self.handle in self._kind.snapped_handles
-        ):
-            # Pressed or released: the handle catches or lets go, where the mouse is.
+        elif shortcuts.TURN.pressed(event) and self._kind.key_turn_step:
+            # From where the mouse is; the same key goes back to moving the handle.
+            under = self._under_mouse(context, event)
+            self._turning = under if self._turning is None else None
             self._announce(context, event)
             self._move(context, event, guide)
-        elif event.type == "LEFTMOUSE" and event.value == "RELEASE":
+        elif self._changes_with(event):
+            # Pressed or released: what the key changes applies at once, where the mouse is.
+            self._announce(context, event)
+            self._move(context, event, guide)
+        elif shortcuts.CONFIRM.released(event):
             self._announce(context, event, done=True)
             _dragged.pop(context.region.as_pointer(), None)
             redraw_views()
             return {"FINISHED"}
-        elif event.type in {"RIGHTMOUSE", "ESC"}:
+        elif event.type in shortcuts.CANCEL.events:
             self._kind.restore(guide, self._saved)
             self._announce(context, event, done=True)
             _dragged.pop(context.region.as_pointer(), None)
@@ -361,37 +389,60 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
             return {"CANCELLED"}
         return {"RUNNING_MODAL"}
 
+    def _changes_with(self, event):
+        """Whether an event is a modifier that changes this drag."""
+        if event.type in shortcuts.FINE.events:
+            stepped = self.handle in self._kind.snapped_handles
+            return stepped or bool(self._targets) or self._turning is not None
+        return event.type in shortcuts.FREE.events and self.handle in self._kind.free_handles
+
     def _can_hold_to_axis(self):
         return self.handle in self._kind.axis_handles
+
+    def _is_free(self, event):
+        """Whether the handle is moved free of the symmetry of the guide."""
+        return shortcuts.FREE.held(event) and self.handle in self._kind.free_handles
 
     def _announce(self, context, event, done=False):
         """Say in the header of the area how the handle is moved, while it is."""
         if context.area is None:
             return
-        context.area.header_text_set(None if done else self._help(event.shift))
+        context.area.header_text_set(None if done else self._help(event))
 
-    def _help(self, shift):
+    def _help(self, event):
         """What the header says of the drag, None for nothing."""
-        step = self._kind.snapped_handles.get(self.handle)
-        if step:
-            if shift:
-                return f"Fine, free of steps  |  release Shift: steps of {step}"
-            return f"Steps of {step}  |  Shift: fine"
-        parts = []
-        if self._can_hold_to_axis():
-            if self._axis is None:
-                parts.append("Move freely  |  X, Y, Z: hold to an axis")
-            else:
-                name = "XYZ"[self._axis]
-                parts.append(f"Move along {name}  |  {name}: free, X, Y, Z: other axis")
-        if self._targets:
-            parts.append("Release Shift: snap to guides" if shift else "Shift: no snapping")
-        return "  |  ".join(parts) or None
+        free = self._is_free(event)
+        return shortcuts.drag_help(
+            fine=shortcuts.FINE.held(event),
+            free=free,
+            step=self._kind.step_of(self.handle, free),
+            freeing=self._kind.free_handles.get(self.handle),
+            turn_step=self._kind.key_turn_step,
+            turning=self._turning is not None,
+            can_hold=self._can_hold_to_axis(),
+            axis=self._axis,
+            catching=bool(self._targets),
+        )
 
     def _move(self, context, event, guide):
+        fine = shortcuts.FINE.held(event)
+        if self._turning is not None:
+            under = self._under_mouse(context, event)
+            if under is not None:
+                self._kind.turn(
+                    guide,
+                    self._sight,
+                    self._saved,
+                    tuple(self._turning),
+                    tuple(under),
+                    2 * self._reach,  # twice the reach of snapping still counts as the center
+                    fine,
+                )
+                redraw_views()
+            return
         moved = self._moved(context, event)
         if moved is not None:
-            if self._targets and not event.shift:
+            if self._targets and not fine:
                 moved = self._kind.attract(
                     guide,
                     self._sight,
@@ -402,9 +453,11 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
                     self._reach,
                     self._axis,
                 )
-            self._kind.drag(guide, self._sight, self.handle, self._saved, moved)
-            if self.handle in self._kind.snapped_handles and not event.shift:
-                self._kind.snap(guide, self.handle)
+            free = self._is_free(event)
+            drag = self._kind.drag_free if free else self._kind.drag
+            drag(guide, self._sight, self.handle, self._saved, moved)
+            if self._kind.step_of(self.handle, free) and not fine:
+                self._kind.snap(guide, self._sight, self.handle, free)
             redraw_views()
 
     def _moved(self, context, event):
@@ -498,6 +551,8 @@ class PROPORTIONGUIDE_GGT_handles(bpy.types.GizmoGroup):
                 gizmo.target_set_operator("proportion_guide.guide_center")
             elif key == "BACK":
                 gizmo.target_set_operator("proportion_guide.guide_fade_back")
+            elif key == "ISOSCELES":
+                gizmo.target_set_operator("proportion_guide.guide_isosceles")
             else:
                 gizmo.target_set_operator("proportion_guide.handle_drag").handle = key
             gizmo.key = key

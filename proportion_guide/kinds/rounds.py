@@ -40,6 +40,7 @@ INNERS = (
     ("CROSS", "Cross", "Two lines crossing at the center of the circle"),
 )
 MIN_RADIUS = 1e-3
+ANGLE_STEP = math.radians(5)  # angles go by steps of this, unless Shift is held
 STEPS = 64  # corners of the polyline standing for a circle
 
 
@@ -211,6 +212,11 @@ class PlaneMixin(CenteredMixin):
         point[up_index] += up_sense * up
         return tuple(point)
 
+    def _gap(self, guide, view, point):
+        """How far a world point is from the center, on the screen: (right, up)."""
+        gap = _sub(point, self._point(guide, view, 0.0, 0.0))
+        return tuple(sense * gap[index] for index, sense in geometry.screen_axes(view))
+
     def _name(self, guide, view, top):
         """The text of the name, written above `top` above the center."""
         if not guide.label_start:
@@ -245,6 +251,32 @@ class PlaneMixin(CenteredMixin):
     @abstractmethod
     def _resize(self, guide, sight, handle, moved):
         """Change the size of a guide by dragging the grip `handle` by `moved`, in its plane."""
+
+
+class TurnMixin:
+    """A guide of `PlaneMixin` which R turns about its center, while any of its handles is dragged.
+    Its `angle` is counted on the screen, counter-clockwise."""
+
+    key_turn_step = "5°"  # `ANGLE_STEP`, as said
+
+    def head_angle(self, guide):
+        """The way on the screen of what goes to the mouse, when it turns from the center."""
+        return guide.angle
+
+    def turn(self, guide, sight, saved, start, now, near, fine):
+        self.restore(guide, saved)
+        first, aimed = (self._gap(guide, sight.side, point) for point in (start, now))
+        if math.hypot(*aimed) <= MIN_RADIUS:
+            return
+        # From the center there is no way to turn from: the head goes to the mouse.
+        if math.hypot(*first) > near:
+            origin = math.atan2(first[1], first[0])
+        else:
+            origin = self.head_angle(guide)
+        angle = guide.angle + math.atan2(aimed[1], aimed[0]) - origin
+        if not fine:
+            angle = round(angle / ANGLE_STEP) * ANGLE_STEP
+        guide.angle = math.remainder(angle, 2 * math.pi)
 
 
 def side_cuts(center, half, fraction):

@@ -9,6 +9,7 @@ guide is: it reads the capabilities below, and calls the methods.
     ├── FlatKind          2D guides, lying in a plane facing one of the six views
     │   ├── LineKind      lines, and divisions between two bounds        (lines.py)
     │   ├── Circle                                                       (rounds.py)
+    │   ├── Triangle                                                     (triangles.py)
     │   └── PivotKind     "Line": lines through a center                 (pivots.py)
     │       ├── Tilt      as added                                       (tilts.py)
     │       └── Cross     the crosses of older files                     (crosses.py)
@@ -149,6 +150,8 @@ class GuideKind(ABC):
     uses_bar = False  # a bar joining its lines
     uses_parts = False  # a count of equal parts chosen by the user
     uses_rings = False  # a count of concentric rings chosen by the user
+    uses_closed = False  # a base closing its two sides, which can be left out
+    uses_isosceles = False  # a button in the view putting its two sides back as when added
     uses_inner = False  # lines inside it, chosen among a few: none, half, thirds or a cross
     uses_median = False  # medians cutting it in slices, none, half, thirds or a chosen count
     uses_shape = False  # a shape chosen between a sphere and an ellipsoid
@@ -166,6 +169,11 @@ class GuideKind(ABC):
     vertical_handles: frozenset = frozenset()
     # The handles that can also be dragged along one axis of the world, chosen with its key.
     axis_handles: frozenset = frozenset()
+    # The handles Ctrl frees from a symmetry of the guide, with what is said it does while held and
+    # once let go: see `drag_free`.
+    free_handles: dict = {}
+    # The step R turns the guide by while a handle is dragged, as it is said: "" if it cannot.
+    key_turn_step = ""
     # The lines a handle changes, by tag, for the handles that do not change all of them.
     handle_lines: dict = {}
     # The lines drawn in a color of their own: their tag, and the setting that holds their color.
@@ -259,6 +267,20 @@ class GuideKind(ABC):
     def drag(self, guide, sight, handle, saved, moved):
         """Apply to a guide the drag of a handle by the world vector `moved`, from `saved`."""
 
+    def drag_free(self, guide, sight, handle, saved, moved):
+        """Like `drag`, for a handle of `free_handles` moved free of the symmetry."""
+        self.drag(guide, sight, handle, saved, moved)
+
+    def turn(self, guide, sight, saved, start, now, near, fine):
+        """For a guide with `key_turn_step`: turn it from `saved` as the mouse goes from `start` to
+        `now`, two world points of its plane, by steps unless `fine`. Closer than `near`, a world
+        distance, `start` is at its center."""
+        return None
+
+    def step_of(self, handle, free=False):
+        """The step a handle moves by, as it is said, None without steps."""
+        return self.snapped_handles.get(handle)
+
     def vertical_grips(self, guide, sight):
         """The keys of the handles whose arrows point up and down, as the guide is seen."""
         return self.vertical_handles
@@ -272,8 +294,13 @@ class GuideKind(ABC):
         """Give a guide its round shape. Nothing by default."""
         return None
 
-    def snap(self, guide, handle):
-        """Round to its steps what a drag of a stepped handle set. Nothing by default."""
+    def make_isosceles(self, guide):
+        """Give its two sides the angles of a new guide. Nothing by default."""
+        return None
+
+    def snap(self, guide, sight, handle, free=False):
+        """Round to its steps what a drag of a stepped handle set, `free` if it was moved with
+        `drag_free`. Nothing by default."""
         return None
 
     # Catching on the other guides.

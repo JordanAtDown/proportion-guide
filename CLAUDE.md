@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Sculpt Guides is a Blender extension (3.6 LTS and newer, developed on 5.3) that draws guides over
-the 3D view, for sculpting an object: lines and divisions, circles, crosses and tilted lines (2D),
+the 3D view, for sculpting an object: lines and divisions, circles, triangles, crosses and tilted lines (2D),
 spheres and cubes (volumes). Guides are independent layers.
 
 - Do not add features beyond what has been specified: ask first.
@@ -13,6 +13,7 @@ Read the one matching your task before changing code:
 
 - `docs/architecture.md`: folders, direction of dependencies, the path of a guide to the screen.
 - `docs/guide-kinds.md`: the `GuideKind` abstraction and the checklist to add a kind of guide.
+- `docs/shortcuts.md`: the keys, and one way for each action on every guide (turning is `R`...).
 
 A change to the structure or to the contract of a base class updates them in the same commit.
 

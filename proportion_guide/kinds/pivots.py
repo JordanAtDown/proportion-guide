@@ -5,8 +5,8 @@ dependency.
 The main line is at any angle. The second one crosses it square, making a cross; the next two come
 at 45 degrees, one on each side. The guide lies in the plane facing each view it is shown in, like a
 circle, and its angle is counted on the screen, from the line running across it, in every view. A
-grip at one end of the main line turns and stretches the whole guide; another, on the second line,
-sets the length of all but the main one.
+grip at one end of the main line stretches the whole guide; another, on the second line, sets the
+length of all but the main one. R turns it.
 
 Nothing is registered here: the two kinds of this guide are in `tilts.py` and `crosses.py`.
 """
@@ -15,13 +15,12 @@ import math
 
 from ..core import geometry
 from .base import Drawing, FlatKind, Segment, Text
-from .rounds import MIN_RADIUS, PlaneMixin, _add, _sub
+from .rounds import MIN_RADIUS, PlaneMixin, TurnMixin, _add
 
 # The turn from the main line to each line crossing it, in the order they are added.
 TURNS = (math.pi / 2, math.pi / 4, 3 * math.pi / 4)
 MAX_LINES = 1 + len(TURNS)  # the main one counts
 SQUARE = TURNS[0]
-ANGLE_STEP = math.radians(5)  # a guide turns by steps of this, unless Shift is held
 
 
 def folded(angle):
@@ -35,23 +34,19 @@ def angle_text(angle):
     return f"{round(folded(angle), 1) + 0.0:g}°"
 
 
-class PivotKind(PlaneMixin, FlatKind):
+class PivotKind(TurnMixin, PlaneMixin, FlatKind):
     label = "Line"
     handle_help = {
         "CENTER": "Drag to move the guide",
-        "TILT": "Drag to turn and stretch the guide",
+        "LENGTH": "Drag to stretch the guide",
         "TOP": "Drag to change the length of the lines crossing the main one",
     }
     handle_lines = {"TOP": frozenset({"crossing"})}
     axis_handles = frozenset({"CENTER"})
-    snapped_handles = {"TILT": "5°"}
 
     def _turns(self, guide):
         """The turn from the main line of each line crossing it."""
         return TURNS[: getattr(guide, self.lines_field) - 1]
-
-    def snap(self, guide, handle):
-        guide.angle = round(guide.angle / ANGLE_STEP) * ANGLE_STEP
 
     def _end(self, guide, view, angle, reach):
         """The point at `reach` from the center, towards an angle on the screen."""
@@ -73,7 +68,7 @@ class PivotKind(PlaneMixin, FlatKind):
         return Drawing(segments, (), self._texts(guide, view, arms, segments[0]))
 
     def _texts(self, guide, view, arms, main):
-        """The name of a guide, and its angle past the grip turning it while it is unlocked."""
+        """The name of a guide, and its angle past the grip of its main line while unlocked."""
         name = guide.label_start
         # A locked guide has no grips: its angle is only written while it can be turned.
         angle = "" if guide.locked else angle_text(guide.angle)
@@ -98,7 +93,7 @@ class PivotKind(PlaneMixin, FlatKind):
         view = sight.side
         points = {
             "CENTER": self._point(guide, view, 0.0, 0.0),
-            "TILT": self._end(guide, view, guide.angle, guide.radius),
+            "LENGTH": self._end(guide, view, guide.angle, guide.radius),
         }
         if self._turns(guide):
             points["TOP"] = self._end(guide, view, guide.angle + SQUARE, guide.radius_up)
@@ -107,7 +102,7 @@ class PivotKind(PlaneMixin, FlatKind):
     def vertical_grips(self, guide, sight):
         # Whether the main line runs more up the screen than across it, the first segment square.
         if abs(math.sin(guide.angle)) > abs(math.cos(guide.angle)):
-            return frozenset({"TILT"})
+            return frozenset({"LENGTH"})
         return frozenset({"TOP"}) if self._turns(guide) else frozenset()
 
     def snapshot(self, guide):
@@ -118,20 +113,14 @@ class PivotKind(PlaneMixin, FlatKind):
         super().restore(guide, tuple(rest))
 
     def _resize(self, guide, sight, handle, moved):
-        view = sight.side
-        (right_index, right_sense), (up_index, up_sense) = geometry.screen_axes(view)
-        gap = _sub(_add(self.handles(guide, sight)[handle], moved), self._point(guide, view, 0, 0))
-        right, up = right_sense * gap[right_index], up_sense * gap[up_index]
+        grabbed = self.handles(guide, sight)[handle]
+        right, up = self._gap(guide, sight.side, _add(grabbed, moved))
+        # Only what goes along the line of the grip counts: no grip turns the guide.
+        angle = guide.angle + (SQUARE if handle == "TOP" else 0.0)
+        length = max(MIN_RADIUS, right * math.cos(angle) + up * math.sin(angle))
         if handle == "TOP":
-            # Only what goes along that line counts: this grip does not turn the guide.
-            angle = guide.angle + SQUARE
-            guide.radius_up = max(MIN_RADIUS, right * math.cos(angle) + up * math.sin(angle))
+            guide.radius_up = length
             return
-        length = math.hypot(right, up)
-        # Onto the center there is no angle to read: the guide keeps the one it had.
-        if length > MIN_RADIUS:
-            guide.angle = math.atan2(up, right)
-        length = max(MIN_RADIUS, length)
         # The crossing lines stretch as the main one does, keeping their length compared with it.
         # Without any, those added later start as long as it is.
         stretch = length / guide.radius
@@ -141,12 +130,12 @@ class PivotKind(PlaneMixin, FlatKind):
         guide.radius = length
 
     def attract(self, guide, sight, handle, saved, moved, targets, reach, held=None):
-        if handle != "TOP":
+        if handle == "CENTER":
             return super().attract(guide, sight, handle, saved, moved, targets, reach, held)
         self.drag(guide, sight, handle, saved, moved)
         end = self.handles(guide, sight)[handle]
         center = self._point(guide, sight.side, 0.0, 0.0)
-        way = [(a - b) / guide.radius_up for a, b in zip(end, center, strict=True)]
+        way = [(a - b) / math.dist(end, center) for a, b in zip(end, center, strict=True)]
         # How much longer the line gets for its end to line up with a target, each way across the
         # screen. Not along a way it barely goes, where it would jump far.
         pulls = [

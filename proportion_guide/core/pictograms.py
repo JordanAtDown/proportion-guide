@@ -121,6 +121,12 @@ _KINDS = {
         _box(3.2, 7.4, 12.8, 8.6, DIM),
         _bar((8, 8), 12.5, 2.4, math.radians(45), LIGHT),
     ],
+    # Two light sides from a tip, over the grey base which can close them.
+    "TRIANGLE": [
+        _box(2.4, 2.0, 13.6, 4.0, DIM),
+        _bar((5.0, 8.4), 13.0, 2.2, math.atan2(11.2, 6.0), LIGHT),
+        _bar((11.0, 8.4), 13.0, 2.2, math.atan2(11.2, -6.0), LIGHT),
+    ],
     "SPHERE": _sphere(_ring((8, 8), 6.2, 1.1, LIGHT, (0.4, 1.0))),
     "CUBE": _cube(),
 }

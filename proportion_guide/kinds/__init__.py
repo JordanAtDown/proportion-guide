@@ -12,6 +12,7 @@ from . import spheres  # noqa: F401  # isort: skip
 from . import crosses  # noqa: F401  # isort: skip
 from . import cubes  # noqa: F401  # isort: skip
 from . import tilts  # noqa: F401  # isort: skip
+from . import triangles  # noqa: F401  # isort: skip
 from .base import (  # noqa: F401
     Curve,
     Dimension,

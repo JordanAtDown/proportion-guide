@@ -134,6 +134,9 @@ class PROPORTIONGUIDE_PT_guide(_ActiveGuidePanel, bpy.types.Panel):
         if kind.lines_field:
             layout.prop(guide, kind.lines_field)
 
+        if kind.uses_closed:
+            layout.prop(guide, "closed")
+
         if kind.uses_inner:
             _titled(layout, "Inside").row(align=True).prop(guide, "inner", expand=True)
 
