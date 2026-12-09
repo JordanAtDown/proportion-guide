@@ -153,6 +153,7 @@ class PROPORTIONGUIDE_OT_guide_add(bpy.types.Operator):
         if kind.uses_views:
             _show_usual_views(guide, seen)
         placement.frame(guide, settings.guides, box)
+        kind.face_view(guide, seen)
         viewports.identify(guide)
         space = _view_3d(context)
         if space:  # even where all the others were hidden

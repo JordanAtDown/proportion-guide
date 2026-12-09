@@ -28,6 +28,7 @@ GRIPS = {
     "recenter": (18.0, 18.0, 6.0),
     "back": (18.0, 18.0, 6.0),
     "size": (22.0, 22.0, 11.0),
+    "corner": (20.0, 20.0, 10.0),
     "angle_left": (26.0, 26.0, 13.0),
     "angle_right": (26.0, 26.0, 13.0),
     "angle_tip": (26.0, 26.0, 13.0),
@@ -43,7 +44,8 @@ HANDLE_FACE = (0.10, 0.10, 0.11, 1.0)
 FLIP_ALPHA = 0.55
 # On the button fading the far side of a volume, the near edges of its sign are bold; the far ones
 # are thin and pale while faded.
-NEAR_STROKE = {"box": 1.2, "ball": 1.0}  # the curves of the ball need more room between them
+# The curves of the ball need more room between them.
+NEAR_STROKE = {"box": 1.2, "ball": 1.0, "quad": 1.2}
 FAR_STROKE = 0.8
 # Of the color of the sign, the rest being that of the button. A secondary action as recentering:
 # until hovered, even the near edges are not at full strength.
@@ -75,6 +77,10 @@ GRIP_OF = {
     "LEFT_END": "angle_left",
     "RIGHT_END": "angle_right",
     "TIP": "angle_tip",
+    "CORNER_1": "corner",
+    "CORNER_2": "corner",
+    "CORNER_3": "corner",
+    "CORNER_4": "corner",
     "RECENTER": "recenter",  # clicked rather than dragged
     "BACK": "back",  # clicked rather than dragged
     "ISOSCELES": "isosceles",  # clicked rather than dragged
@@ -204,6 +210,10 @@ def _volume_edges(shape):
         near = path([a, b, c, d, a]) + path([b, f, g, c]) + path([d, h, g])
         return near, [(a, e), (e, f), (e, h)]
 
+    if shape == "quad":  # a tilted quadrilateral, its two far sides at the back
+        a, b, c, d = (-5.5, -3.0), (3.5, -4.5), (5.5, 3.0), (-3.5, 4.5)
+        return path([a, b, c]), [(c, d), (d, a)]
+
     def arc(width, height, first, last):
         angles = (math.radians(angle) for angle in range(first, last + 1, 15))
         return path([(width * math.cos(a), height * math.sin(a)) for a in angles])
@@ -287,14 +297,15 @@ def _sign(grip, center, upright, growth):
             segments.append((at(-3.8 * way, 2.4 * way), tip))
             segments += screen.chevron(tip, toward(along, way), 2.2 * growth)
         return segments
+    reach = 6.0 if grip == "corner" else 7.0  # a corner is the smaller grip
     for way in (1, -1):
-        if grip in ("end", "bar"):
-            tip = at(7.0 * way)
+        if grip in ("end", "bar", "corner"):
+            tip = at(reach * way)
             segments += screen.chevron(tip, toward(along, way), 3.2 * growth)
             if grip == "bar":  # shafts make the four arrows a "move" sign
                 segments.append((center, tip))
-        if grip in ("bound", "bar"):
-            tip = at(0.0, 7.0 * way)
+        if grip in ("bound", "bar", "corner"):
+            tip = at(0.0, reach * way)
             segments += screen.chevron(tip, toward(across, way), 3.2 * growth)
             if grip == "bar":
                 segments.append((center, tip))
@@ -354,6 +365,13 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         catches = self._kind.uses_anchors and self.handle not in self._kind.snapped_handles
         self._targets = _targets(context, guide, self._sight) if catches else []
         self._reach = self._snap_reach(context)
+        # The object the handle catches on, if the guide is set to and the handle can.
+        self._surface = (
+            guide.target
+            if guide.snap != "NONE" and self.handle in self._kind.snap_handles
+            else None
+        )
+        self._volume = guide.snap == "VOLUME"
         self._announce(context, event)
         _dragged[context.region.as_pointer()] = self.handle
         context.window_manager.modal_handler_add(self)
@@ -396,7 +414,8 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         """Whether an event is a modifier that changes this drag."""
         if event.type in shortcuts.FINE.events:
             stepped = self.handle in self._kind.snapped_handles
-            return stepped or bool(self._targets) or self._turning is not None
+            caught = bool(self._targets) or self._surface is not None
+            return stepped or caught or self._turning is not None
         return event.type in shortcuts.FREE.events and self.handle in self._kind.free_handles
 
     def _can_hold_to_axis(self):
@@ -424,7 +443,7 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
             turning=self._turning is not None,
             can_hold=self._can_hold_to_axis(),
             axis=self._axis,
-            catching=bool(self._targets),
+            catching=bool(self._targets) or self._surface is not None,
         )
 
     def _move(self, context, event, guide):
@@ -444,6 +463,11 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
                 redraw_views()
             return
         moved = self._moved(context, event)
+        if self._surface is not None and self._axis is None and not fine:
+            # On the object where the mouse is over it, otherwise where the mouse is.
+            point = self._on_surface(context, event)
+            if point is not None:
+                moved = tuple(point - self._anchor)
         if moved is not None:
             if self._targets and not fine:
                 moved = self._kind.attract(
@@ -475,6 +499,30 @@ class PROPORTIONGUIDE_OT_handle_drag(bpy.types.Operator):
         if before is None or now is None:
             return None
         return tuple(a * (now - before) for a in axis)
+
+    def _on_surface(self, context, event):
+        """Where the line of sight through the mouse meets the target object: its surface, or the
+        middle of the volume. None if it misses it."""
+        depsgraph = context.evaluated_depsgraph_get()
+        evaluated = self._surface.evaluated_get(depsgraph)
+        matrix = evaluated.matrix_world
+        inverse = matrix.inverted_safe()
+        # To start again just past a surface: a ten-thousandth of the object.
+        step = evaluated.dimensions.length * 1e-4
+
+        def cast(origin, direction):
+            # In the space of the object, which the ray is cast in.
+            start = inverse @ Vector(origin)
+            sense = (inverse.to_3x3() @ Vector(direction)).normalized()
+            try:
+                found, location, *_rest = evaluated.ray_cast(start, sense, depsgraph=depsgraph)
+            except RuntimeError:  # an object without a mesh
+                return None
+            return tuple(matrix @ location) if found else None
+
+        origin, direction = self._ray(context, event)
+        point = geometry.surface_point(cast, origin, direction, self._volume, step)
+        return None if point is None else Vector(point)
 
     def _snap_reach(self, context):
         """`SNAP_PIXELS` as a world distance, at the depth of the dragged handle."""

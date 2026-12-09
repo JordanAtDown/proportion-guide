@@ -2,7 +2,7 @@
 
 Sculpt Guides is a Blender extension (3.6 LTS and newer, developed on 5.3) that draws guides over
 the 3D view, for sculpting an object: lines and divisions, circles, triangles, crosses and tilted lines (2D),
-spheres and cubes (volumes). Guides are independent layers.
+spheres, cubes and quads (3D). Guides are independent layers.
 
 - Do not add features beyond what has been specified: ask first.
 - Reply to the user in French.

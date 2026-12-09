@@ -30,6 +30,7 @@ class RegistryTest(unittest.TestCase):
                 "CUBE",
                 "TILT",
                 "TRIANGLE",
+                "QUAD",
             ],
         )
 
@@ -54,7 +55,7 @@ class RegistryTest(unittest.TestCase):
             rows,
             {
                 Dimension.FLAT: ["TILT", "HALF", "THIRDS", "PARTS", "CIRCLE", "TRIANGLE"],
-                Dimension.VOLUME: ["SPHERE", "CUBE"],
+                Dimension.VOLUME: ["SPHERE", "CUBE", "QUAD"],
             },
         )
         for dimension, group in kinds.by_dimension():
@@ -69,7 +70,7 @@ class RegistryTest(unittest.TestCase):
                 family = [other for other in kinds.all_kinds() if other.family == kind.family]
                 offered = [other for other in family if other is kind or not other.retired]
                 self.assertEqual(kind.siblings(), offered)
-        for alone in ("CIRCLE", "CROSS", "TILT", "TRIANGLE", "SPHERE", "CUBE"):
+        for alone in ("CIRCLE", "CROSS", "TILT", "TRIANGLE", "SPHERE", "CUBE", "QUAD"):
             self.assertEqual(kinds.get(alone).siblings(), [kinds.get(alone)])
 
     def test_the_kinds_of_older_files_are_no_longer_offered(self):
@@ -119,12 +120,13 @@ class RegistryTest(unittest.TestCase):
             "TRIANGLE": ("views", "closed", "isosceles"),
             "SPHERE": ("median", "sides", "back"),
             "CUBE": ("median", "back"),
+            "QUAD": ("back",),
         }
         self.assertEqual({kind.id: offers(kind) for kind in kinds.all_kinds()}, expected)
 
     def test_a_kind_with_a_far_side_says_which_volume_its_button_shows(self):
         signs = {kind.id: kind.back_sign for kind in kinds.all_kinds() if kind.uses_back}
-        self.assertEqual(signs, {"SPHERE": "ball", "CUBE": "box"})
+        self.assertEqual(signs, {"SPHERE": "ball", "CUBE": "box", "QUAD": "quad"})
 
     def test_the_centers_of_volumes_crosses_and_triangles_can_be_moved_along_an_axis(self):
         # A volume has no plane of its own; the other 2D guides are moved in theirs.
@@ -133,6 +135,8 @@ class RegistryTest(unittest.TestCase):
                 flat = ("CROSS", "TILT", "TRIANGLE")
                 held = kind.dimension is Dimension.VOLUME or kind.id in flat
                 wanted = {"CENTER"} if held else set()
+                if kind.id == "QUAD":  # its corners go anywhere in space
+                    wanted |= {"CORNER_1", "CORNER_2", "CORNER_3", "CORNER_4"}
                 self.assertEqual(set(kind.axis_handles), wanted)
                 self.assertLessEqual(set(kind.axis_handles), set(kind.handle_help))
 
@@ -157,6 +161,7 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(kinds.get("CIRCLE").default_name("Horizontal"), "Circle")
         self.assertEqual(kinds.get("SPHERE").default_name("Vertical"), "Sphere")
         self.assertEqual(kinds.get("CUBE").default_name("Vertical"), "Cube")
+        self.assertEqual(kinds.get("QUAD").default_name("Vertical"), "Quad")
         self.assertEqual(kinds.get("TILT").default_name("Vertical"), "Line")
 
     def test_handle_keys_are_listed_once_with_their_help(self):
@@ -183,6 +188,10 @@ class RegistryTest(unittest.TestCase):
                 "LEFT_END",
                 "RIGHT_END",
                 "TIP",
+                "CORNER_1",
+                "CORNER_2",
+                "CORNER_3",
+                "CORNER_4",
             ),
         )
         for key in keys:

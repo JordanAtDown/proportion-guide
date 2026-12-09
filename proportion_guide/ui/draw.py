@@ -65,6 +65,16 @@ def _guides_in_view(context):
     return drawn
 
 
+def _fill_color(guide, strength=1.0):
+    return (*guide.color, guide.fill * guide.opacity * strength)
+
+
+def _filled(guide):
+    """The triangles a guide fills, in world space: none if it fills nothing."""
+    kind = kinds.of(guide)
+    return kind.fill_triangles(guide) if kind.uses_fill and guide.fill > 0 else ()
+
+
 def _line_width(guide, scale):
     """Whole pixels, so that lines stay sharp."""
     return max(1, round(guide.line_width * scale))
@@ -228,6 +238,13 @@ def _draw():
     def strokes_of(drawing, width):
         return _strokes(drawing, project, width)
 
+    # The fills under all the lines. Where a guide is faded, its fill is at the back, in the scene.
+    for guide, _drawing, _back in drawn:
+        if not guide.fade_back:
+            for triangle in _filled(guide):
+                points = [project(point) for point in triangle]
+                if None not in points:
+                    paint.fill(points, _fill_color(guide))
     # All the lines before all the texts: no line crosses a name.
     for guide, drawing, _back in drawn:
         _draw_drawing(context, guide, drawing, strokes_of, scale)
@@ -244,10 +261,10 @@ def _draw_far_sides():
     not cover them, faded where it does."""
     context = bpy.context
     drawn = [
-        (guide, back)
+        (guide, back, _filled(guide) if guide.fade_back else ())
         for guide, _front, back in _guides_in_view(context)
-        if back.segments or back.curves
     ]
+    drawn = [item for item in drawn if item[1].segments or item[1].curves or item[2]]
     if not drawn:
         return
     scale = context.preferences.system.ui_scale
@@ -257,9 +274,11 @@ def _draw_far_sides():
     def strokes_of(drawing, _width):
         return _world_strokes(drawing)
 
-    for guide, back in drawn:
+    for guide, back, fills in drawn:
         for depth_test, strength in (("LESS_EQUAL", 1.0), ("GREATER", guide.back_opacity)):
             gpu.state.depth_test_set(depth_test)
+            for triangle in fills:
+                paint.fill(triangle, _fill_color(guide, strength))
             _draw_drawing(context, guide, back, strokes_of, scale, strength)
 
     blend, depth_test, depth_mask = previous

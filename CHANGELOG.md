@@ -7,6 +7,13 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ### Added
 
+- A *Quad* guide, in the *3D* row: four corners joined by four lines, which you place anywhere in
+  space. It is added as a rectangle through the middle of the model, facing the view you add it from.
+  Drag a corner in the plane of the screen, or hold X, Y or Z to move it along an axis; the grip in
+  the middle moves all four. Like a volume, it can fade where the model covers it. Its plane is
+  filled with the color of the guide (*Fill* in *Appearance*, 25 % by default, none at zero), and
+  *Snap To Target* makes the corners catch on the *Face* of the target object, or in the middle of
+  its *Volume*, as Blender's own snapping does; hold Shift to move freely.
 - A button after the views of *Shown In*, with the icon of the *All* filter: it shows a 2D guide in
   every view at once.
 - Vertical medians on a cube, for the front and back and for the sides. Each of the three families
@@ -17,6 +24,7 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ### Changed
 
+- The *Volume* row of the sidebar is now called *3D*.
 - A cube, and a sphere shaped as an ellipsoid, have a grip on each of their six sides. Dragging one
   changes both opposite sides, as before; hold Ctrl to move that side alone, the opposite one staying
   where it is.

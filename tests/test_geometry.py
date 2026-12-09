@@ -410,5 +410,44 @@ class BarTest(unittest.TestCase):
         self.assertEqual((low, high), ((-6, -6, -6), (11.0, 11.0, 6)))
 
 
+class SurfaceTest(unittest.TestCase):
+    @staticmethod
+    def sphere(origin, direction):
+        """The first surface of the unit sphere a line meets ahead of it, from outside or inside."""
+        b = sum(o * o_d for o, o_d in zip(origin, direction, strict=True))
+        c = sum(o * o for o in origin) - 1.0
+        under = b * b - c
+        if under < 0:
+            return None
+        ahead = [t for t in (-b - under**0.5, -b + under**0.5) if t > 0]
+        if not ahead:
+            return None
+        return tuple(o + ahead[0] * d for o, d in zip(origin, direction, strict=True))
+
+    def test_a_line_meets_the_first_surface_or_the_middle_of_the_volume(self):
+        origin, direction = (0.0, -5.0, 0.0), (0.0, 1.0, 0.0)
+        face = geometry.surface_point(self.sphere, origin, direction, False, 1e-4)
+        self.assertEqual(tuple(round(v, 9) for v in face), (0.0, -1.0, 0.0))
+        # In and out of the unit sphere: its middle is the center on a line through it.
+        middle = geometry.surface_point(self.sphere, origin, direction, True, 1e-4)
+        self.assertEqual(tuple(round(v, 9) for v in middle), (0.0, 0.0, 0.0))
+        # Off center, the middle of the chord is nearer the line through the center.
+        off = geometry.surface_point(self.sphere, (0.6, -5.0, 0.0), direction, True, 1e-4)
+        self.assertEqual(tuple(round(v, 9) for v in off), (0.6, 0.0, 0.0))
+
+    def test_a_line_that_misses_the_object_catches_nothing(self):
+        origin, direction = (3.0, -5.0, 0.0), (0.0, 1.0, 0.0)
+        for volume in (False, True):
+            self.assertIsNone(geometry.surface_point(self.sphere, origin, direction, volume, 1e-4))
+
+    def test_a_volume_met_once_falls_back_on_its_surface(self):
+        # The line starts past the entry and does not come out again: only the surface is known.
+        def once(origin, direction):
+            return (0.0, 1.0, 0.0) if origin[1] < 1.0 else None
+
+        point = geometry.surface_point(once, (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), True, 1e-4)
+        self.assertEqual(point, (0.0, 1.0, 0.0))
+
+
 if __name__ == "__main__":
     unittest.main()

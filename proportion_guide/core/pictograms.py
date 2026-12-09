@@ -93,6 +93,23 @@ def _cube():
     return [*medians, *frame]
 
 
+def _line(start, end, thickness, grey):
+    """A bar from one point to another."""
+    middle = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
+    angle = math.atan2(end[1] - start[1], end[0] - start[0])
+    return _bar(middle, math.dist(start, end), thickness, angle, grey)
+
+
+def _quad():
+    """A skew quadrilateral, its sides grey, with a light dot at each of its corners."""
+    corners = [(3.2, 4.0), (12.4, 3.0), (13.2, 12.2), (4.2, 13.4)]
+    sides = [
+        _line(start, end, 1.7, DIM)
+        for start, end in zip(corners, corners[1:] + corners[:1], strict=True)
+    ]
+    return [*sides, *(_disc(corner, 2.1, LIGHT) for corner in corners)]
+
+
 def _circle(*lines):
     return [_ring((8, 8), 7, 1.5, LIGHT), *lines]
 
@@ -129,6 +146,7 @@ _KINDS = {
     ],
     "SPHERE": _sphere(_ring((8, 8), 6.2, 1.1, LIGHT, (0.4, 1.0))),
     "CUBE": _cube(),
+    "QUAD": _quad(),
 }
 
 

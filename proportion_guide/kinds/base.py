@@ -13,9 +13,10 @@ guide is: it reads the capabilities below, and calls the methods.
     │   └── PivotKind     "Line": lines through a center                 (pivots.py)
     │       ├── Tilt      as added                                       (tilts.py)
     │       └── Cross     the crosses of older files                     (crosses.py)
-    └── VolumeKind        volumes, seen alike from every direction
+    └── VolumeKind        3D guides, seen alike from every direction
         ├── Sphere                                                       (spheres.py)
-        └── Cube                                                         (cubes.py)
+        ├── Cube                                                         (cubes.py)
+        └── Quad              four corners placed anywhere in space      (quads.py)
 
 To add a kind of guide:
 
@@ -41,10 +42,10 @@ _REGISTRY = {}
 
 
 class Dimension(enum.Enum):
-    """Flat guides lie in a plane; volumes fill the space."""
+    """Flat guides lie in a plane; the others are placed in space."""
 
     FLAT = "2D"
-    VOLUME = "Volume"
+    VOLUME = "3D"
 
 
 # The tag of the lines that dragging a handle changes, when it changes every one of them.
@@ -174,6 +175,8 @@ class GuideKind(ABC):
     uses_shape = False  # a shape chosen between a sphere and an ellipsoid
     uses_sides = False  # its sides cut off by two planes, as in the method of Loomis
     uses_back = False  # a far side, which can be faded
+    uses_snap = False  # its `snap_handles` catch on the surface or the volume of its target object
+    uses_fill = False  # a plane filled with its color, as opaque as its `fill`
     uses_anchors = False  # its handles catch on the anchors of the other guides
     # The setting counting its lines through a center, chosen by the user: "" without any.
     lines_field = ""
@@ -195,6 +198,8 @@ class GuideKind(ABC):
     handle_lines: dict = {}
     # The lines drawn in a color of their own: their tag, and the setting that holds their color.
     accent_colors: dict = {}
+    # The handles that catch on the target object when the guide is set to, see `uses_snap`.
+    snap_handles: frozenset = frozenset()
     # The handles that move by steps, with the size of a step as it is said, unless Shift is held.
     snapped_handles: dict = {}
     # The handle the grip recentering the guide sits beside.
@@ -271,6 +276,11 @@ class GuideKind(ABC):
         the guide itself if it were solid. All of it is in front by default."""
         return drawing, Drawing()
 
+    def fill_triangles(self, guide):
+        """The triangles of the plane a guide fills, in world space: none by default. It is painted
+        at the back, with the lines there, where the guide is faded."""
+        return ()
+
     @abstractmethod
     def label_fields(self, guide):
         """The guide fields holding its names, in the order they are listed."""
@@ -326,6 +336,10 @@ class GuideKind(ABC):
         """The tags of the lines of its drawing that dragging a handle changes, `ALL` if it changes
         them all. The view stresses them while the handle is hovered or dragged."""
         return self.handle_lines.get(handle, frozenset({ALL}))
+
+    def face_view(self, guide, side):
+        """Turn a guide just placed to face a view, "FRONT" to "BOTTOM". Nothing by default."""
+        return None
 
     def make_round(self, guide):
         """Give a guide its round shape. Nothing by default."""
@@ -394,8 +408,8 @@ class FlatKind(GuideKind, ABC):
 
 
 class VolumeKind(GuideKind, ABC):
-    """A guide filling the space: it looks the same from everywhere, so it is shown whenever it is
-    visible, in any view and any projection."""
+    """A guide placed in space, such as a volume: it looks the same from everywhere, so it is shown
+    whenever it is visible, in any view and any projection."""
 
     dimension = Dimension.VOLUME
     # Seen from everywhere, a volume has no plane of its own to be moved in: it can also be moved

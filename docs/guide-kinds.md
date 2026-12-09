@@ -12,7 +12,7 @@ kind behaves is in its own module.
 classDiagram
     direction TB
     GuideKind <|-- FlatKind : 2D, faces a view
-    GuideKind <|-- VolumeKind : seen from everywhere
+    GuideKind <|-- VolumeKind : 3D, seen from everywhere
     FlatKind <|-- LineKind
     LineKind <|-- SingleLine
     LineKind <|-- Half
@@ -25,6 +25,7 @@ classDiagram
     PivotKind <|-- Cross
     VolumeKind <|-- Sphere
     VolumeKind <|-- Cube
+    VolumeKind <|-- Quad : four corners placed in space
 ```
 
 Kinds also share code through mixins:
@@ -44,7 +45,7 @@ Kinds also share code through mixins:
 | --------------------- | -------------------------------------------------------- |
 | says who it is        | `id` (saved in files), `label`, `description`, `family`  |
 | says where it shows   | `sight` (already written in `FlatKind` and `VolumeKind`) |
-| places itself         | `frame`, `recenter`, `follow`                            |
+| places itself         | `frame`, `recenter`, `follow`; `face_view` at the add    |
 | draws itself          | `drawing`, `label_fields`, `label_titles`                |
 | has a far side        | `split_back`; volumes only write `in_front`              |
 | can be moved          | `handles`, `drag_plane`, `drag`, `snapshot`, `restore`   |
@@ -73,6 +74,10 @@ Kinds also share code through mixins:
   - `handle_lines`: lines highlighted when the mouse is over a handle.
   - `accent_colors`: lines with their own color.
   - `back_sign`: the volume drawn on the button that fades the far side (`"ball"` or `"box"`).
+  - `uses_snap` and `snap_handles`: handles that catch on the surface or the volume of the target
+    object, as the *Snap To Target* setting of the guide says (see below).
+  - `uses_fill` and `fill_triangles`: a plane filled with the color of the guide, as opaque as its
+    *Fill* setting.
 
 ## From a kind to the screen
 
@@ -104,6 +109,16 @@ only flat kinds), unless Shift is held. A handle that moves in steps does not ca
   bar of lines, the radius of the circle).
 
 Nothing is saved: the guides are not linked after the drag.
+
+## Snapping to the target object
+
+A guide with `uses_snap` has a *Snap To Target* setting: *None*, *Face* or *Volume*. While one of its
+`snap_handles` is dragged, `ui/handles.py` casts the line of sight through the mouse at the target
+object of the guide (and only at that one). *Face* puts the handle on the first surface the line
+meets. *Volume* puts it in the middle of what the line crosses of the object, between where it comes
+in and where it goes out (`geometry.surface_point`). Where the line misses the object, or the guide has
+no target, the handle follows the mouse as usual. Holding X, Y or Z, or Shift, turns it off. The kind
+only declares it: its `drag` receives the move as for any other drag.
 
 ## Adding a kind
 

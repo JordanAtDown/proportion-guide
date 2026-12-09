@@ -129,6 +129,21 @@ def pull(places, targets, reach):
     return min((gap for gap in gaps if abs(gap) <= reach), key=abs, default=0.0)
 
 
+def surface_point(cast, origin, direction, volume, step):
+    """Where a line of sight meets an object, as Blender's snapping does: the first surface it
+    crosses, or if `volume`, the middle of what it crosses of the object, from where it comes in to
+    where it goes out. `cast(origin, direction)` gives the point where a line first meets the
+    object, or None; `step` is how far past a surface the line starts again. None for a miss."""
+    entry = cast(origin, direction)
+    if entry is None or not volume:
+        return entry
+    inside = tuple(a + step * b for a, b in zip(entry, direction, strict=True))
+    out = cast(inside, direction)
+    if out is None:
+        return entry
+    return tuple((a + b) / 2 for a, b in zip(entry, out, strict=True))
+
+
 def view_axis(axis, view):
     """What a guide of an axis divides in a view."""
     return "DEPTH" if view in DEPTH_VIEWS.get(axis, ()) else axis

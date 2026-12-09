@@ -28,7 +28,7 @@ Answer in this order and stop at the first "yes":
 ## What is kept today
 
 **A guide**: every field of `ProportionGuideGuide`: its shape and place, its look and texts, the views
-it is made for (*Shown In*), whether it is locked, its target object. Its `visible` flag is only what
+it is made for (*Shown In*), whether it is locked, its target object and what its corners snap to. Its `visible` flag is only what
 the views that chose nothing follow.
 
 **The scene** (`ProportionGuideSettings`):

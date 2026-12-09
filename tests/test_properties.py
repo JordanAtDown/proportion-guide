@@ -378,6 +378,44 @@ class GuideTest(unittest.TestCase):
             bpy.ops.wm.open_mainfile(filepath=path)
             self.assert_vector(self.settings.active_guide.median_color, (1.0, 0.5, 0.0))
 
+    def test_a_quad_is_added_facing_the_view_it_is_added_from_and_keeps_its_corners(self):
+        self.add_cube()  # spans x -1..3, y -3..3, z 0..4
+        ops.guide_add(kind="QUAD", view="RIGHT")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.name, guide.fade_back), ("Quad", True))
+        corners = [tuple(guide.quad_points[i : i + 3]) for i in range(0, 12, 3)]
+        self.assertEqual(len(corners), 4)
+        for corner in corners:
+            self.assertAlmostEqual(corner[0], 1.0, places=5)  # through the middle, facing the right
+        depth = [corner[1] for corner in corners]
+        self.assertAlmostEqual(max(depth) - min(depth), 6.6, places=5)
+        kind = kinds.of(guide)
+        kind.drag(guide, None, "CORNER_2", kind.snapshot(guide), (0.5, 0.0, 1.0))
+        moved = tuple(guide.quad_points)
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "quad.blend")
+            bpy.ops.wm.save_as_mainfile(filepath=path)
+            bpy.ops.wm.open_mainfile(filepath=path)
+            self.assert_vector(self.settings.active_guide.quad_points, moved)
+
+    def test_a_quad_is_lightly_filled_and_does_not_snap_until_asked(self):
+        self.add_cube()
+        ops.guide_add(kind="QUAD")
+        guide = self.settings.active_guide
+        self.assertEqual((guide.snap, round(guide.fill, 6)), ("NONE", 0.25))
+        guide.snap, guide.fill = "VOLUME", 0.6
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "quad.blend")
+            bpy.ops.wm.save_as_mainfile(filepath=path)
+            bpy.ops.wm.open_mainfile(filepath=path)
+            guide = self.settings.active_guide
+            self.assertEqual((guide.snap, round(guide.fill, 6)), ("VOLUME", 0.6))
+
+    def test_the_other_guides_are_not_turned_when_added_from_a_view(self):
+        self.add_cube()
+        ops.guide_add(kind="CUBE", view="RIGHT")
+        self.assertEqual(tuple(self.settings.active_guide.quad_points), (0.0,) * 12)
+
     def test_a_line_is_a_flat_guide_with_up_to_four_lines(self):
         self.add_cube()
         ops.guide_add(kind="TILT")

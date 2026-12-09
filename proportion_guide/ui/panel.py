@@ -256,6 +256,11 @@ class PROPORTIONGUIDE_PT_guide(_ActiveGuidePanel, bpy.types.Panel):
                 column.prop(guide, "free_distance", text="Distance")
 
         _titled(layout, "Target Object").prop(guide, "target", text="")
+        if kind.uses_snap:
+            # Corners catch only on the target object.
+            row = _titled(layout, "Snap To Target").row(align=True)
+            row.active = guide.target is not None
+            row.prop(guide, "snap", expand=True)
 
 
 class PROPORTIONGUIDE_PT_texts(_ActiveGuidePanel, bpy.types.Panel):
@@ -296,6 +301,8 @@ class PROPORTIONGUIDE_PT_appearance(_ActiveGuidePanel, bpy.types.Panel):
         column = layout.column(align=True)
         column.prop(guide, "line_width")
         column.prop(guide, "opacity")
+        if kinds.of(guide).uses_fill:
+            column.prop(guide, "fill")
         if kinds.of(guide).uses_back:
             layout.prop(guide, "fade_back")
             row = layout.row()

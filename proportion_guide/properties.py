@@ -42,6 +42,17 @@ BARS = (
     ("MAX", "Max", "Join the lines at their right or top end"),
 )
 
+SNAPS = (
+    ("NONE", "None", "Corners go where the mouse is"),
+    ("FACE", "Face", "Corners catch on the surface of the target object under the mouse"),
+    (
+        "VOLUME",
+        "Volume",
+        "Corners catch in the middle of the target object, between where the mouse line comes in "
+        "and goes out",
+    ),
+)
+
 VIEW_MODES = (
     ("FREE", "Free", "Keep the guide in front of the model while the view is turned away"),
     ("FIXED", "Fixed", "Show the guide only in orthographic views looking straight at it"),
@@ -309,6 +320,14 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
     )
     box_min: _corner()
     box_max: _corner()
+    snap: EnumProperty(
+        name="Snap",
+        description="What the corners catch on while dragged, of the target object",
+        items=SNAPS,
+        default="NONE",
+    )
+    # The four corners of a quad, one after the other.
+    quad_points: FloatVectorProperty(size=12, options={"HIDDEN"}, update=redraw_views)
     # The target as last seen, to tell its moves from changes of its shape.
     target_matrix: FloatVectorProperty(size=16, options={"HIDDEN"})
     target_min: FloatVectorProperty(size=3, options={"HIDDEN"})
@@ -508,6 +527,15 @@ class ProportionGuideGuide(bpy.types.PropertyGroup):
         name="Fade Back",
         description="Fade the lines on the far side of a volume where the model covers them",
         default=False,
+        update=redraw_views,
+    )
+    fill: FloatProperty(
+        name="Fill",
+        description="Opacity of the plane filled between the corners, none at zero",
+        default=0.25,
+        min=0.0,
+        max=1.0,
+        subtype="FACTOR",
         update=redraw_views,
     )
     back_opacity: FloatProperty(
