@@ -5,6 +5,8 @@ What is new in each version of Sculpt Guides. Pending changes go under "Unreleas
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-11
+
 ### Added
 
 - A *Quad* guide, in the *3D* row: four corners joined by four lines, which you place anywhere in
