@@ -2,8 +2,14 @@
 """Where what each 3D view chose is kept. What the choices mean is not known here: see `viewports`.
 
 The choices of a view are stored in the scene, under the id of the view: undo restores them as the
-rest of the scene. Blender stores no property on a 3D view, so the ids are kept here while the file
-is open, and written on its screens when it is saved, with the place of each view there.
+rest of the scene. Only views have ids here, not scenes.
+
+Blender stores no property on a 3D view, nor on its area, so the id of a view is found by:
+
+- its pointer while the file is open, which stays the same when areas are split or joined;
+- its place in its screen once saved, as pointers do not last from one file to the next.
+
+The id of a view never changes, but its place can: it is written when the file is saved.
 """
 
 import json
@@ -69,7 +75,8 @@ def write(space, settings, choices):
 
 
 @persistent
-def save_ids(*_args):
+def save_view_ids(*_args):
+    """Before saving, write on each screen the id of its views at the place they have now."""
     ids = _registry()
     for screen in bpy.data.screens:
         saved = [
@@ -84,20 +91,23 @@ def save_ids(*_args):
 
 
 @persistent
-def forget_ids(*_args):
-    """Another file is open: the ids of its views are read when first asked for."""
+def forget_view_ids(*_args):
+    """Another file is open: the pointers kept are those of the views of the previous one.
+
+    The ids of the new views are read from its screens when first asked for.
+    """
     global _ids
     _ids = None
 
 
 def register():
     bpy.types.Screen.proportion_guide_view_ids = StringProperty(options={"HIDDEN"})
-    bpy.app.handlers.save_pre.append(save_ids)
-    bpy.app.handlers.load_post.append(forget_ids)
+    bpy.app.handlers.save_pre.append(save_view_ids)
+    bpy.app.handlers.load_post.append(forget_view_ids)
 
 
 def unregister():
-    bpy.app.handlers.load_post.remove(forget_ids)
-    bpy.app.handlers.save_pre.remove(save_ids)
+    bpy.app.handlers.load_post.remove(forget_view_ids)
+    bpy.app.handlers.save_pre.remove(save_view_ids)
     del bpy.types.Screen.proportion_guide_view_ids
-    forget_ids()
+    forget_view_ids()
